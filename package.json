@@ -1,0 +1,39 @@
+{
+  "name": "phosphor",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @phosphor/web dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:e2e": "pnpm --filter @phosphor/web build && playwright test",
+    "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "version:check": "node scripts/check-versions.mjs",
+    "fixtures": "tsx scripts/export-fixtures.ts",
+    "bench:path": "tsx scripts/bench-path.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-import-x": "4.18.1",
+    "globals": "17.14.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@phosphor/core": "workspace:*",
+    "@phosphor/audio": "workspace:*"
+  }
+}

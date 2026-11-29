@@ -1,0 +1,22 @@
+{
+  "name": "@phosphor/ml",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/stem-split.worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project @phosphor/ml"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1",
+    "zod": "4.6.7",
+    "demucs-web": "1.0.2",
+    "@phosphor/core": "workspace:*"
+  },
+  "devDependencies": {}
+}

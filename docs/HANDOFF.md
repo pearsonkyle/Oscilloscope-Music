@@ -1,0 +1,67 @@
+# Phase 0 handoff (v0.1.0)
+
+Built and verified on 2026-11-29 in a cloud sandbox: 4-core Linux VM, Node 22, headless Google Chrome, **no GPU** (WebGL2 through SwiftShader). The sandbox could not reach huggingface.co. Every number below says where it was measured, and anything not measured is marked **unverified**.
+
+## What works
+
+| Spike | Status | Evidence |
+|---|---|---|
+| Monorepo + CI | ✓ | `pnpm lint`, `typecheck`, `depcruise` (no cycles, core purity, no GPL), `version:check`, `test`, `test:e2e`; ruff + pytest for stems-hd |
+| S2 path engine | ✓ | Golden tests: cube is one closed circuit of 16 traversals (12 edges + 4 retraced), 0 jumps; N = round(sr/f) exact (436 @ 110 Hz/48 kHz); jumps blanked |
+| S1 beam renderer | ✓ on WebGL2 / **WebGPU unverified** | e2e: 4 colored layers lit in the viewport, persistence decays to black, FPS overlay |
+| Worklet → ring → scope | ✓ | e2e: live audio feeds the scope through SharedArrayBuffer rings (this test caught a real wiring bug, now fixed) |
+| Cube in an external XY plot | ✓ (independent plotter) / **XXY unverified** | `cube-110hz-48k-24bit.wav` plotted by `scripts/xy_plot.py` (no PHOSPHOR code) shows a correct wireframe cube |
+| S3 stem split | Built, **not timed** | Worker, consent + size, Cache API, webgpu → wasm fallback, timing report, colored lanes. Unit tests for cache and segmenting. huggingface.co was blocked (HTTP 403 from the sandbox proxy), so the model never ran |
+| S5 MCP | ✓ | Real MCP SDK client over stdio → `bridge_pair` with the token shown in the tab → `layer_update` turns the bass layer orange live → ToolCallCard **Undo** reverts it in the UI. Token is single-use; non-local origins get 403 |
+| In-page assistant | ✓ (mocked LLM) | e2e: OpenAI-compatible tool loop, key only in `localStorage['phosphor.keys.openai']` and only sent to the configured endpoint, `<img onerror>`/`<script>` in model output neutralised by DOMPurify |
+| WebMCP | Built, **unverified** | Registers via `document.modelContext` → `navigator.modelContext`. No browser here exposes it |
+
+## Measured numbers
+
+| Metric | Value | Where |
+|---|---|---|
+| Path compute, cube (12 edges) | 0.45 ms median | Node 22, sandbox CPU (`pnpm bench:path`) |
+| Path compute, 480 edges | 2.3 ms | same |
+| Path compute, 1,920 edges | 7.4 ms | same |
+| Path compute, 7,680 edges | 34 ms | same: **the 8 ms budget for 5k-edge meshes is missed** (Euler pairing is about 80% of it) |
+| In-app path recompute, 4 demo layers | 0.3–0.6 ms per 30 Hz update | Chrome, shown in HUD |
+| Render FPS, 4 layers | ~2–3 fps at 440×601, ~1.9 fps at 1440×993 | **Software rasteriser (SwiftShader); not meaningful for the 60 fps target** |
+| Initial JS (gzip) | 367 KB total including three.js | `vite build`; the budget (350 KB excluding three) is met |
+| Stem split time | **unverified** | model host unreachable |
+
+## Acceptance criteria
+
+- [x] `pnpm test` green, with tests written before code for core/osci, normalize.ts and the resampler (and the command bus, DSP, WAV, ring and model cache).
+- [x] Cube drawn correctly in our viewport (e2e) **and** from the exported WAV in an independent XY plotter. **Still to do:** load `cube-110hz-48k-24bit.wav` into XXY Oscilloscope (dood.al/oscilloscope) or a hardware scope.
+- [ ] **4 layers ≥ 60 fps at 1080p**: unverified (no GPU here).
+- [ ] **Stem split completes with WebGPU or WASM and reports timing**: unverified (model download blocked here). The code path and the timing UI exist.
+- [x] An MCP tool call changes a layer color live and it is undoable in the UI (SDK client over stdio, same protocol as Claude Code). **Still to do:** repeat from a real Claude Code session.
+- [x] No GPL/AGPL dependencies (dependency-cruiser rule); no API key leaves the browser except to the user's own endpoint (e2e); DOMPurify on all rendered chat (e2e).
+
+## For Kyle to check on a real machine
+
+1. `pnpm install && pnpm dev` and open http://localhost:5173 in Chrome or Edge. The HUD should say `webgpu`. Resize to 1920×1080 with the assistant closed and note fps and 1% low. Try `?webgl` to force the fallback for comparison.
+2. Click **▶ Play XY audio** (start with the volume low). Select a layer for solo, or tick Multiplex.
+3. **Stems**: `pnpm fixtures` writes `fixtures-local/techno-4min-44k.wav`. Load it (or a Suno MP3), accept the ~172 MB download and note the timing line (backend, split s, × realtime). Repeat with **Force WASM**. The same numbers go to the console as `[phosphor] stem split timing`.
+4. **Claude Code**: open the repo (the `.mcp.json` registers `phosphor`), click **Connect agent** in the app, then ask Claude to "pair with PHOSPHOR token XXXX-XXXX-XXXX and make the bass layer orange". Undo from the card.
+5. Load `fixtures-local/cube-110hz-48k-24bit.wav` into XXY Oscilloscope.
+
+## Open issues
+
+1. **Path engine speed** at 5k+ edges (ADR 0003): typed-array heap, move recompute into a worker, then Rust/WASM if still needed.
+2. **WebGPU path untested** here. TSL is backend-agnostic, but WGSL compile and perf need a real GPU.
+3. **Headless WebGPU** in CI cannot render ("Instance dropped in popErrorScope"), so CI uses WebGL2.
+4. Multiplex output switches per 128-sample block after a wrap, not sample-exactly (ADR 0004).
+5. demucs-web's overlap window zeroes the first sample of the track (ADR 0005).
+6. Hugging Face under COEP: model fetch CORS/CORP is unverified on a deployed origin.
+7. Visual pixel baselines are not compared yet (screenshots are captured at 1280×720 and 390×844 on every page).
+8. The Streamable HTTP MCP transport, the Anthropic adapter, Mediabunny MP4 export, Meyda/CLAP and the Story model are not started (Phase 1–2).
+
+## Recommended next steps (Phase 1)
+
+1. Run the hardware checks above and record the numbers in this file.
+2. Move path recompute into a worker and optimise Euler pairing (target under 8 ms at 5k edges).
+3. Import page: multi-file Suno stem auto-mapping by filename, provenance stored in the project.
+4. Stems → layers: `stems_split` / `layer_assign_stem` tools; drive layer intensity from stem RMS (Visualizer mode).
+5. Mediabunny offline MP4 export (S6) with ±1 frame A/V sync test.
+6. Anthropic adapter; `.phos` project save/load with schema migration tests.
