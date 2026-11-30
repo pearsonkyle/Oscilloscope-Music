@@ -1,6 +1,6 @@
 {
   "name": "phosphor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -15,6 +15,9 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm --filter @phosphor/web build && playwright test",
+    "test:e2e:pages": "pnpm --filter @phosphor/web build:pages && E2E_TARGET=pages playwright test",
+    "ci:local": "bash scripts/ci-local.sh",
+    "deploy:pages": "bash scripts/deploy-pages.sh",
     "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
     "version:check": "node scripts/check-versions.mjs",
     "fixtures": "tsx scripts/export-fixtures.ts",

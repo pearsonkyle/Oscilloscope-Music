@@ -1,3 +1,4 @@
+import { open } from './open';
 import { expect, test, type Page } from '@playwright/test';
 
 const stats = (page: Page) => page.evaluate(() => (globalThis as unknown as { __phosphorStats?: Record<string, number | string | boolean> }).__phosphorStats);
@@ -21,7 +22,7 @@ async function litFraction(page: Page): Promise<number> {
 }
 
 test('cross-origin isolated, renderer up, 4 layers drawn with FPS overlay', async ({ page }) => {
-  await page.goto('/#/layers');
+  await open(page, 'layers');
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(page.getByTestId('fps-overlay')).toContainText(/fps .*(webgpu|webgl2)/, { timeout: 20_000 });
   await page.waitForTimeout(1500);
@@ -32,7 +33,7 @@ test('cross-origin isolated, renderer up, 4 layers drawn with FPS overlay', asyn
 });
 
 test('hiding all layers clears the scope (persistence decays)', async ({ page }) => {
-  await page.goto('/#/layers');
+  await open(page, 'layers');
   await expect(page.getByTestId('fps-overlay')).toContainText('fps', { timeout: 20_000 });
   for (const id of ['layer_drums', 'layer_bass', 'layer_vocals', 'layer_other']) {
     await page.getByTestId(`layer-${id}`).click();
@@ -43,7 +44,7 @@ test('hiding all layers clears the scope (persistence decays)', async ({ page })
 });
 
 test('UI edits go through the command bus and undo', async ({ page }) => {
-  await page.goto('/#/layers');
+  await open(page, 'layers');
   await page.getByTestId('layer-layer_bass').click();
   await page.getByTestId('color-input').fill('#ff00ff');
   await expect(page.getByTestId('color-value')).toHaveText('#ff00ff');
@@ -52,7 +53,7 @@ test('UI edits go through the command bus and undo', async ({ page }) => {
 });
 
 test('live audio feeds the scope through the SharedArrayBuffer ring', async ({ page }) => {
-  await page.goto('/#/layers');
+  await open(page, 'layers');
   await expect(page.getByTestId('fps-overlay')).toContainText('fps', { timeout: 20_000 });
   await page.getByTestId('audio-toggle').click();
   await expect(page.getByTestId('fps-overlay')).toContainText('audio: live', { timeout: 10_000 });
@@ -69,7 +70,7 @@ for (const vp of [
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.setViewportSize(vp);
-      await page.goto(`/#/${p}`);
+      await open(page, p);
       await expect(page.locator('.sitebar')).toBeVisible();
       await page.waitForTimeout(p === 'layers' ? 1500 : 300);
       await page.screenshot({ path: test.info().outputPath(`${p}-${vp.width}x${vp.height}.png`) });

@@ -1,9 +1,11 @@
+import { open } from './open';
 import { expect, test } from '@playwright/test';
 
-test('assistant runs a tool via an OpenAI-compatible endpoint, sanitises output, and undo works', async ({ page }) => {
+test('assistant runs a tool via an OpenAI-compatible endpoint, sanitises output, and undo works', async ({ page, context }) => {
   const seen: { url: string; auth: string | null }[] = [];
   let step = 0;
-  await page.route('http://localhost:1234/v1/chat/completions', async (route) => {
+  // context.route also catches requests re-issued by the COI service worker on static hosts.
+  await context.route('http://localhost:1234/v1/chat/completions', async (route) => {
     seen.push({ url: route.request().url(), auth: route.request().headers()['authorization'] ?? null });
     const body =
       step++ === 0
@@ -11,7 +13,7 @@ test('assistant runs a tool via an OpenAI-compatible endpoint, sanitises output,
         : { choices: [{ message: { content: 'Bass is **magenta** now. <img src=x onerror="window.__xss=1"><script>window.__xss=2</script>' } }] };
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
   });
-  await page.goto('/#/layers');
+  await open(page, 'layers');
   await page.getByRole('button', { name: '⚙' }).click();
   await page.getByPlaceholder('optional for local servers').fill('sk-local-test');
   await page.getByRole('button', { name: 'Save' }).click();

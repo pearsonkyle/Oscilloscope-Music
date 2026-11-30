@@ -2,7 +2,7 @@
   "mcpServers": {
     "phosphor": {
       "command": "node",
-      "args": ["--import", "tsx", "packages/mcp-server/src/bin.ts"]
+      "args": ["--import", "tsx", "packages/mcp-server/src/bin.ts", "--allow-origin", "https://pearsonkyle.github.io"]
     }
   }
 }

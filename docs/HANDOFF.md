@@ -65,3 +65,17 @@ Built and verified on 2026-11-29 in a cloud sandbox: 4-core Linux VM, Node 22, h
 4. Stems → layers: `stems_split` / `layer_assign_stem` tools; drive layer intensity from stem RMS (Visualizer mode).
 5. Mediabunny offline MP4 export (S6) with ±1 frame A/V sync test.
 6. Anthropic adapter; `.phos` project save/load with schema migration tests.
+
+## Update 2026-11-30 (v0.1.1): local CI and GitHub Pages
+
+GitHub Actions can't run on this account right now (the billing block). The same steps run locally instead:
+
+- `pnpm ci:local` runs every step of `.github/workflows/ci.yml` in order. Run on 2026-11-30 from a clean clone of the PR branch: lint, typecheck, dependency-cruiser, version check, 89 unit tests, 22/22 e2e (vite preview), and stems-hd ruff + `pytest tests/ -v` 8/8 all passed. Playwright's own Chromium download is blocked in the sandbox, so the e2e step used installed Google Chrome (`PW_CHANNEL=chrome`). The script falls back to that automatically.
+- `pnpm test:e2e:pages` builds the Pages bundle (`base=/Oscilloscope-Music/`) and serves it the way GitHub Pages does: under the repo path, with **no** COOP/COEP/CSP headers. 22/22 passed, so the COI service worker gives cross-origin isolation, the worklet, the SharedArrayBuffer rings, the assistant and the MCP bridge all work, and the `<meta>` CSP doesn't break anything.
+
+### Hosting
+- `pnpm deploy:pages` builds and force-pushes the site to the `gh-pages` branch. No Actions workflow is involved.
+- Pages for a **private** repository needs a paid plan (GitHub Pro/Team). For a public repo it's free.
+- To turn it on: repo **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `gh-pages` / `(root)` → Save**. The site is then https://pearsonkyle.github.io/Oscilloscope-Music/.
+- **Not verified from the sandbox:** the live github.io site. The sandbox can't reach `*.github.io` or the Pages settings API. Once it's up, run `E2E_TARGET=remote E2E_BASE_URL=https://pearsonkyle.github.io/Oscilloscope-Music/ PW_CHANNEL=chrome pnpm exec playwright test`.
+- To pair the hosted site with a local MCP server, run the server with `--allow-origin https://pearsonkyle.github.io` (already in `.mcp.json`). Chrome may ask to allow the page to reach local network devices.

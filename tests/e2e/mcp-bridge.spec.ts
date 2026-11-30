@@ -1,3 +1,4 @@
+import { open } from './open';
 import { expect, test } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -16,7 +17,7 @@ test('MCP client (as Claude Code would) pairs with the open tab and changes a la
     }),
   );
   try {
-    await page.goto('/#/layers');
+    await open(page, 'layers');
     await page.getByTestId('bridge-connect').click();
     const token = (await page.getByTestId('bridge-token').textContent())!.trim();
     expect(token).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);

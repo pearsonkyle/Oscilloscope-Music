@@ -1,12 +1,13 @@
 {
   "name": "@phosphor/web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "node scripts/copy-coi.mjs && vite",
     "build": "node scripts/copy-coi.mjs && vite build",
+    "build:pages": "node scripts/copy-coi.mjs && PHOSPHOR_BASE=/Oscilloscope-Music/ vite build && touch dist/.nojekyll",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p tsconfig.json"
   },

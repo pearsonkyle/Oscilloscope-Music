@@ -4,7 +4,7 @@ import { CommandBus, coreTools, createRegistry, demoProject, memoryStore, TOOL_S
 import { normalizeArgs, type Repair } from './normalize.js';
 import type { BridgeServer } from './bridge.js';
 
-export const SERVER_VERSION = '0.1.0';
+export const SERVER_VERSION = '0.1.1';
 
 const BRIDGE_TOOLS = [
   {

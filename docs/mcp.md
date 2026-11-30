@@ -22,7 +22,7 @@ The repo ships `.mcp.json`. Open the repo in Claude Code and approve the `phosph
 claude mcp add phosphor -- node --import tsx /ABS/PATH/oscilloscope-music/packages/mcp-server/src/bin.ts
 ```
 
-Flags: `--port 8787` (bridge port, 0 = random), `--no-bridge` (headless only), `--allow-origin https://your.host`.
+Flags: `--port 8787` (bridge port, 0 = random), `--no-bridge` (headless only), `--allow-origin https://your.host`. The repo's `.mcp.json` already allows `https://pearsonkyle.github.io`, so the hosted site can pair too. Chrome may ask the hosted page for permission to reach local network devices (127.0.0.1); allow it.
 
 ## Live control of an open tab
 

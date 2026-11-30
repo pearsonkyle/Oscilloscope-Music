@@ -13,8 +13,12 @@ pnpm test                 # unit tests (Vitest)
 pnpm test:e2e             # Playwright (builds, then runs against vite preview)
 pnpm fixtures             # writes cube WAV, multichannel WAV, 4-min test track to fixtures-local/
 pnpm bench:path           # path-engine timings
+pnpm ci:local             # every CI workflow step, locally (E2E_PAGES=1 adds the Pages build)
+pnpm deploy:pages         # build for GitHub Pages and push to the gh-pages branch
 cd services/stems-hd && pip install -e '.[dev]' && pytest tests/ -v
 ```
+
+Hosted build: https://pearsonkyle.github.io/Oscilloscope-Music/ (once Pages is enabled; see docs/HANDOFF.md).
 
 Agent control: see [docs/mcp.md](docs/mcp.md). Agent rules: [AGENTS.md](AGENTS.md). Decisions: [docs/adr](docs/adr).
 
