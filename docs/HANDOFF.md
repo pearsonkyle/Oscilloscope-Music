@@ -142,4 +142,13 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - Also in v0.8.0: the Anthropic assistant adapter (e2e with a mocked api.anthropic.com; not
   run against the real API from here) and Streamable HTTP MCP (`--http`, tested with the SDK
   client).
-- Still not started from Phases 1-2: Meyda features, CLAP embeddings.
+- Still not started from Phases 1-2: Meyda features, CLAP embeddings (CLAP dropped in v0.9.0, see below).
+
+## Update 2026-11-30 (v0.9.0): waveform → visual mapping
+- CLAP is dropped (owner's call). Instead `packages/core/src/visual/` measures each layer
+  (register, punch, density, sustain, noise, motion) and ranks a hand-made look table;
+  `visual_match` and the Layers inspector's "Suggest look" use it. ADR 0015.
+- Checked here: unit tests (kick → pulse ring, hats → hat fuzz, drone → pad, acid → acid
+  figure, synthetic kick envelope, undo, errors), e2e for the button, and scope stills of every
+  look and every preset with matched looks.
+- To tune: edit profiles and patches in `looks.ts`. Not checked on real imported stems.

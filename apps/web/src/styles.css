@@ -289,3 +289,8 @@ button.link { background: none; border: none; color: inherit; padding: 0 4px; mi
   .bible-title input, .motif input { width: 100%; }
   .story-bible label, .motifs, .motif { width: 100%; }
 }
+
+/* Suggest look (visual_match) */
+.look-suggest { margin: 8px 0 12px; }
+.look-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.look-options button { min-height: 36px; }

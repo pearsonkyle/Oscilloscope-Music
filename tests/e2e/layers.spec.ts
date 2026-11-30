@@ -52,6 +52,21 @@ test('UI edits go through the command bus and undo', async ({ page }) => {
   await expect(page.getByTestId('color-value')).toHaveText('#00d8ff');
 });
 
+test('Suggest look measures the layer, offers looks and applies one undoably', async ({ page }) => {
+  await open(page, 'layers');
+  await page.getByTestId('layer-layer_drums').click();
+  await page.getByTestId('suggest-look').click();
+  await expect(page.getByTestId('look-summary')).toContainText(/sounds .*\(from (its pattern|the imported track)\)/);
+  const options = page.getByRole('group', { name: 'Suggested looks' }).getByRole('button');
+  await expect(options).toHaveCount(3);
+  const before = await page.getByTestId('layer-layer_drums').textContent();
+  // Any look but the 1:1 ring the demo drums already use changes the shape label.
+  await page.locator('.look-options button:not([data-testid="look-pulse_ring"])').first().click();
+  await expect(page.getByTestId('layer-layer_drums')).not.toHaveText(before ?? '');
+  await page.getByTestId('undo').click();
+  await expect(page.getByTestId('layer-layer_drums')).toHaveText(before ?? '');
+});
+
 test('live audio feeds the scope through the SharedArrayBuffer ring', async ({ page }) => {
   await open(page, 'layers');
   await expect(page.getByTestId('fps-overlay')).toContainText('fps', { timeout: 20_000 });
