@@ -15,7 +15,7 @@ import { StemLanes } from '../components/StemLanes';
 import { glyphFor } from '../components/glyphs';
 import { PresetBar } from '../components/PresetBar';
 import { SynthPanel } from '../components/SynthPanel';
-import { download, fileStem, layerToWav, scopeStillPng, scopeWav } from '../export/wav-export';
+import { download, fileStem, scopeStillPng, scopeWav } from '../export/wav-export';
 import { removeTrack, useTrack } from '../audio/track';
 
 function LayerList() {
@@ -47,6 +47,7 @@ const update = (layerId: string, patch: Partial<Layer>) => callTool('layer_updat
 
 function Inspector() {
   const layer = useStore((s) => s.project.layers.find((l) => l.id === s.selectedLayerId));
+  const layerIndex = useStore((s) => s.project.layers.findIndex((l) => l.id === s.selectedLayerId));
   if (!layer) return <aside className="panel right">Select a layer</aside>;
   const slider = (key: 'intensity' | 'persistence' | 'glow', min: number, max: number, step: number) => (
     <label className="field">
@@ -121,7 +122,14 @@ function Inspector() {
       </label>
       <SynthPanel layer={layer} />
       <p>
-        <button onClick={() => download(layerToWav(layer), `${layer.id}-xy.wav`)}>Export XY WAV (10 s)</button>
+        <button
+          onClick={() => download(scopeWav(useStore.getState().project, 15, layer.id), `${fileStem(useStore.getState().project.name)}-${fileStem(layer.name)}-scope.wav`)}
+          disabled={layerIndex >= 4}
+          title="15 s stereo WAV of this layer alone: its pattern, size and place. Left = X, right = Y."
+          data-testid="layer-wav"
+        >
+          Export this layer (WAV, 15 s)
+        </button>
       </p>
     </aside>
   );
@@ -172,8 +180,8 @@ function Transport() {
       <label hidden={track !== null} title="Scope-true: one X/Y signal draws every layer and is also the sound, so the WAV draws this scene on a real oscilloscope. Studio: fuller sound and steadier picture, but not scope-correct.">
         Signal{' '}
         <select value={signal} onChange={(e) => callTool('scope_set_signal', { mode: e.target.value }, 'ui')} aria-label="Signal" data-testid="signal-select">
+          <option value="studio">Studio mix (full sound)</option>
           <option value="scope">Scope-true (sound = picture)</option>
-          <option value="studio">Studio mix</option>
         </select>
       </label>
       <label hidden={track !== null} className="check">
@@ -191,7 +199,6 @@ function Transport() {
       <button onClick={() => download(scopeStillPng(useStore.getState().project), `${fileStem(useStore.getState().project.name)}-still.png`)} disabled={layers.length === 0} title="PNG of the picture and the waveforms that draw it" data-testid="save-still">
         Save still
       </button>
-      {!globalThis.crossOriginIsolated && <span className="warn">Not cross-origin isolated: live audio is disabled.</span>}
       {err && <span className="error">{err}</span>}
       <span className="dim">Audio is loud at low frequencies; start with low volume.</span>
     </div>

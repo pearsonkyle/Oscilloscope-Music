@@ -2,6 +2,21 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.7.0 — 2026-11-30
+
+### Added
+- **Export one layer.** Export page: a Layers picker (all layers, or only one) for Scope WAV and Still. Layer inspector: "Export this layer (WAV, 15 s)". The file holds that layer alone, with its pattern, size and place, whether or not it is visible. `scope_still` takes `layerId`.
+- **Audio on any browser.** When the page cannot be cross-origin isolated (Chrome and other browsers on iOS, private windows, hard reloads), Play no longer fails with "Page is not cross-origin isolated": the worklet posts the picture back over its message port instead of a SharedArrayBuffer. Same sound; the fallback is the only path where the audio thread allocates (ADR 0013 amendment).
+- **Picture waits for the sound.** The live scope is held back by the device's output latency (up to 170 ms, e.g. Bluetooth), so what you see lands with what you hear.
+
+### Changed
+- **Studio mix is the default again** (owner's choice): Play gives the full synth sound. Scope-true is one switch away on the Signal menu, and Scope WAV exports are always the scope-true signal. Files saved without a `signal` now open as studio.
+- If a device refuses a 48 kHz audio context the app runs at the device rate; tests cover pitch and step timing at 44.1, 48 and 96 kHz.
+- Tool schema 0.6.0 (`scope_still.layerId`).
+
+### Removed
+- The inspector's old "Export XY WAV (10 s)" (a bare drone of the shape), replaced by the per-layer export above.
+
 ## 0.6.0 — 2026-11-30
 
 ### Added

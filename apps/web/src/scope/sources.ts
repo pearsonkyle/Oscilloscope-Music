@@ -1,5 +1,5 @@
 import { tableForShape, type Layer } from '@phosphor/core';
-import { createScopeMux, createSeqVoice, FLAG_IDLE, muxScope, renderSeqVoice, setSeqVoiceTable, ringReadLatest, RING_FRAME, type SeqVoice, type SeqVoiceOut } from '@phosphor/audio';
+import { createScopeMux, createSeqVoice, FLAG_IDLE, muxScope, renderSeqVoice, setSeqVoiceTable, ringReadDelayed, RING_FRAME, type SeqVoice, type SeqVoiceOut } from '@phosphor/audio';
 import type { OsciPlayer } from '../audio/player';
 
 /** Supplies each layer's newest XYZ frames to the renderer once per animation frame. */
@@ -10,11 +10,11 @@ export interface SampleSource {
 const MAX_FRAMES_PER_READ = 4096;
 export const frameScratch = (): Float32Array => new Float32Array(MAX_FRAMES_PER_READ * RING_FRAME);
 
-/** Live audio: read what the worklet just played. */
+/** Live audio: read what the worklet played, held back by the output latency so picture and sound land together. */
 export const ringSource = (player: OsciPlayer): SampleSource => ({
   read: (layer, out) => {
     const ring = player.rings[layer];
-    return ring ? ringReadLatest(ring, out, MAX_FRAMES_PER_READ) : 0;
+    return ring ? ringReadDelayed(ring, out, MAX_FRAMES_PER_READ, player.pictureDelayFrames) : 0;
   },
 });
 

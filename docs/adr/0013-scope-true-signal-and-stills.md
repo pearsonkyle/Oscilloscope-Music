@@ -39,3 +39,16 @@ visuals, and for a way to let a model judge waveform and picture together.
   pieces a fitting loop needs (render, compare, adjust `picture`/shape parameters).
 - Alternatives rejected: summing layers (draws one tangled figure, not a scene); switching on
   a fixed time slice (draws dashed fragments of low-pitched shapes).
+
+## Amendment (v0.7.0)
+- **Default is studio.** The owner found the scope-true sound wrong for everyday listening, so
+  `signal` defaults to `studio`. The Scope WAV export and `scope_still` always use the
+  scope-true signal, and can render one layer alone (`solo`).
+- **No SharedArrayBuffer, still audio.** iOS browsers other than Safari, private windows and
+  hard reloads cannot be isolated by the service worker. The worklet then runs in stream mode:
+  it copies each ~21 ms of picture frames and posts them; the page writes them into ordinary
+  rings. This breaks the "audio thread never allocates" rule on that path only (one copy per
+  post); the isolated path is unchanged. Rejected: disabling audio (the 0.6.0 behaviour).
+- **Latency.** `ringReadDelayed` holds the picture back by `outputLatency + baseLatency`
+  (capped at 170 ms; less 30 ms in stream mode, which is already late).
+

@@ -23,4 +23,4 @@ Space-separated 16th-note steps: `A2` a note, `.` a rest, `>` accent, `~` slide 
 
 ## Scope-true
 
-Projects default to the scope-true signal: the layers are drawn in turn by one X/Y signal that is also the sound. Presets are composed so every layer is redrawn at least 20 times a second (a unit test checks this). Low notes take longer to trace, so keep low voices few.
+Scope WAV exports (and the Scope-true signal mode) draw the layers in turn with one X/Y signal that is also the sound. Presets are composed so every layer is redrawn at least 20 times a second (a unit test checks this). Low notes take longer to trace, so keep low voices few.

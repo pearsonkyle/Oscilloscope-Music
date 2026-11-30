@@ -4,10 +4,10 @@ import type { Layer } from '../project/schema.js';
 import type { ScopeSignalData } from '../scope/still.js';
 
 /** Tool schema version (semver). Breaking changes to any tool's input bump MAJOR. */
-export const TOOL_SCHEMA_VERSION = '0.5.0';
+export const TOOL_SCHEMA_VERSION = '0.6.0';
 
 /** Host capability: render the scope-true signal (the audio engine lives outside core). */
-export type ScopeRender = (layers: readonly Layer[], o: { sampleRate: number; bpm: number; seconds: number; startSec: number }) => ScopeSignalData;
+export type ScopeRender = (layers: readonly Layer[], o: { sampleRate: number; bpm: number; seconds: number; startSec: number; solo?: number }) => ScopeSignalData;
 
 export interface ToolContext {
   readonly bus: CommandBus;

@@ -136,6 +136,9 @@ export function ExportPage() {
   const busy = progress !== null;
   const track = useTrack((s) => s.info);
   const startSec = useTrack((s) => s.exportStartSec);
+  const [soloId, setSoloId] = useState('');
+  // A layer picked earlier may have been removed since.
+  const solo = project.layers.slice(0, 4).find((l) => l.id === soloId) ?? null;
 
   const start = async () => {
     setErr(null);
@@ -275,17 +278,28 @@ export function ExportPage() {
               ? 'With an imported track the soundtrack is your track, which does not draw the picture. Remove the track to export a scope-true signal.'
               : project.signal === 'scope'
                 ? 'Scope-true is on: the video soundtrack and this WAV are the one stereo signal (left = X, right = Y) that draws the scene. Played into an oscilloscope in XY mode it shows the same picture, in one colour.'
-                : 'Studio mix is on: the video uses the full synth mix, which does not draw the picture. The WAV below is still the scope-true signal.'}
+                : 'Studio mix is on: the video uses the full synth mix. The WAV below is always the scope-true signal: one stereo track (left = X, right = Y) that draws the layers in turn on an oscilloscope, so it sounds rawer than the mix and the picture flickers more than the layered view.'}
           </p>
+          <label className="field">
+            <span>Layers</span>
+            <select value={solo ? soloId : ''} onChange={(e) => setSoloId(e.target.value)} aria-label="Layers to export" data-testid="export-layer">
+              <option value="">All layers (composite)</option>
+              {project.layers.slice(0, 4).map((l) => (
+                <option key={l.id} value={l.id}>
+                  Only {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="row">
             <button
-              onClick={() => download(scopeWav(project, settings.durationSec), `${fileStem(project.name)}-scope.wav`)}
+              onClick={() => download(scopeWav(project, settings.durationSec, solo?.id), `${fileStem(project.name)}${solo ? `-${fileStem(solo.name)}` : ''}-scope.wav`)}
               disabled={project.layers.length === 0}
               data-testid="export-scope-wav"
             >
               Scope WAV ({settings.durationSec} s, stereo XY)
             </button>
-            <button onClick={() => download(scopeStillPng(project), `${fileStem(project.name)}-still.png`)} disabled={project.layers.length === 0} data-testid="export-still">
+            <button onClick={() => download(scopeStillPng(project, solo?.id), `${fileStem(project.name)}${solo ? `-${fileStem(solo.name)}` : ''}-still.png`)} disabled={project.layers.length === 0} data-testid="export-still">
               Still (PNG)
             </button>
             <button

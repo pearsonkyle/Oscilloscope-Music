@@ -120,3 +120,10 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - Next: a fitting loop on top of the rasteriser (target image -> picture parameters), and
   octave-up drawing for low voices to raise refresh rate.
 
+## Update 2026-11-30 (v0.7.0): single-layer export, non-isolated audio, studio default
+- Studio mix is the default; Scope WAV is always scope-true and can export one layer.
+- Audio now starts without cross-origin isolation (message-port fallback), tested in Chromium
+  with the service worker blocked and COOP/COEP stripped. Not tested on a real iPhone.
+- Live picture is delayed by the reported output latency. Browsers that report 0 are not
+  compensated.
+

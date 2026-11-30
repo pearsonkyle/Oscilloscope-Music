@@ -60,9 +60,9 @@ test.describe('presets', () => {
     await page.getByTestId('audio-toggle').click();
     await expect(page.getByTestId('audio-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('fps-overlay')).toContainText('audio: live', { timeout: 10_000 });
-    await expect(page.getByTestId('fps-overlay')).toContainText('scope-true');
-    await page.getByTestId('signal-select').selectOption('studio');
     await expect(page.getByTestId('fps-overlay')).toContainText('studio');
+    await page.getByTestId('signal-select').selectOption('scope');
+    await expect(page.getByTestId('fps-overlay')).toContainText('scope-true');
     await page.waitForTimeout(500);
     expect(errors).toEqual([]);
   });
