@@ -1,0 +1,19 @@
+{
+  "name": "@phosphor/audio",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worklets/osci-synth": "./src/worklets/osci-synth.worklet.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project @phosphor/audio"
+  },
+  "dependencies": {
+    "@phosphor/core": "workspace:*"
+  },
+  "devDependencies": {}
+}

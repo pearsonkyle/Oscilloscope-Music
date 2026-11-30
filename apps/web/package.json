@@ -1,0 +1,35 @@
+{
+  "name": "@phosphor/web",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/copy-coi.mjs && vite",
+    "build": "node scripts/copy-coi.mjs && vite build",
+    "build:pages": "node scripts/copy-coi.mjs && PHOSPHOR_BASE=/Oscilloscope-Music/ vite build && touch dist/.nojekyll",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@phosphor/audio": "workspace:*",
+    "@phosphor/core": "workspace:*",
+    "@phosphor/engine": "workspace:*",
+    "@phosphor/mcp-server": "workspace:*",
+    "@phosphor/ml": "workspace:*",
+    "dompurify": "3.5.0",
+    "marked": "18.3.0",
+    "onnxruntime-web": "1.31.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "coi-serviceworker": "0.1.7",
+    "vite": "8.4.0"
+  }
+}

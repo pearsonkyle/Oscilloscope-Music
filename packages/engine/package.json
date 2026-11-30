@@ -1,0 +1,14 @@
+{
+  "name": "@phosphor/engine",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project @phosphor/engine"
+  },
+  "dependencies": {"three": "0.187.0"},
+  "devDependencies": {"@types/three": "0.187.0"}
+}

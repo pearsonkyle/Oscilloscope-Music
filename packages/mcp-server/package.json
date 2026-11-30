@@ -1,0 +1,29 @@
+{
+  "name": "@phosphor/mcp-server",
+  "version": "0.1.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./normalize": "./src/normalize.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project @phosphor/mcp-server",
+    "start": "tsx src/bin.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@phosphor/core": "workspace:*",
+    "ws": "8.23.1",
+    "zod": "4.6.7",
+    "tsx": "4.23.15"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
+  },
+  "bin": {
+    "phosphor-mcp": "./src/bin.ts"
+  }
+}

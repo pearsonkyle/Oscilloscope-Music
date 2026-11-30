@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.vite/
+playwright-report/
+test-results/
+*.tsbuildinfo
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+fixtures-local/
+*.onnx
+apps/web/public/coi-serviceworker.min.js

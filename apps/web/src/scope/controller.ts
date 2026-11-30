@@ -1,0 +1,123 @@
+import { ScopeEngine, FpsMeter } from '@phosphor/engine';
+import type { Layer } from '@phosphor/core';
+import { OsciPlayer } from '../audio/player';
+import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
+
+export interface ScopeStats {
+  fps: number;
+  low: number;
+  segments: number;
+  pathMs: number;
+  backend: string;
+  width: number;
+  height: number;
+  audio: boolean;
+}
+
+const MAX_LAYERS = 4;
+const RETABLE_HZ = 30;
+
+/**
+ * Runs the render loop: pull samples (live ring or silent local DSP), push them into the
+ * engine, render, and periodically recompute animated wavetables. No React in here.
+ */
+export class ScopeController {
+  readonly player = new OsciPlayer(MAX_LAYERS);
+  private readonly local = new LocalSource(MAX_LAYERS);
+  private readonly fps = new FpsMeter(120);
+  private readonly scratch = frameScratch();
+  private raf = 0;
+  private last = 0;
+  private angle = 0;
+  private sinceRetable = Infinity;
+  private layers: readonly Layer[] = [];
+  private pathMs = 0;
+  rotate = true;
+  onStats: ((s: ScopeStats) => void) | null = null;
+
+  private constructor(
+    private readonly engine: ScopeEngine,
+    private readonly canvas: HTMLCanvasElement,
+  ) {}
+
+  static async mount(canvas: HTMLCanvasElement, forceWebGL = false): Promise<ScopeController> {
+    const engine = await ScopeEngine.create(canvas, { forceWebGL, maxLayers: MAX_LAYERS });
+    const c = new ScopeController(engine, canvas);
+    c.resize();
+    c.raf = requestAnimationFrame((t) => c.frame(t));
+    return c;
+  }
+
+  get backend(): string {
+    return this.engine.backend;
+  }
+
+  setLayers(layers: readonly Layer[]): void {
+    this.layers = layers;
+    layers.slice(0, MAX_LAYERS).forEach((l, i) =>
+      this.engine.setLayer(i, { color: l.color, intensity: l.intensity, persistence: l.persistence, glow: l.glow, visible: l.visible }),
+    );
+    for (let i = layers.length; i < MAX_LAYERS; i++) {
+      this.engine.setLayer(i, { color: '#000000', intensity: 0, persistence: 0, glow: 0, visible: false });
+    }
+    this.sinceRetable = Infinity;
+  }
+
+  async startAudio(): Promise<void> {
+    await this.player.start();
+    this.sinceRetable = Infinity;
+  }
+
+  async stopAudio(): Promise<void> {
+    await this.player.stop();
+  }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.engine.resize(Math.max(1, rect.width), Math.max(1, rect.height), Math.min(2, devicePixelRatio || 1));
+  }
+
+  private retable(): void {
+    const t0 = performance.now();
+    if (this.player.running) this.player.updateLayers(this.layers, this.angle);
+    else this.local.updateLayers(this.layers, this.angle);
+    this.pathMs = performance.now() - t0;
+  }
+
+  private frame(t: number): void {
+    const dt = this.last ? (t - this.last) / 1000 : 1 / 60;
+    this.last = t;
+    this.fps.tick(dt * 1000);
+    if (this.rotate) this.angle += dt * 0.6;
+    this.sinceRetable += dt;
+    if (this.sinceRetable >= 1 / RETABLE_HZ) {
+      this.sinceRetable = 0;
+      this.retable();
+    }
+    const source: SampleSource = this.player.running ? ringSource(this.player) : this.local;
+    this.local.setFrameTime(dt);
+    const n = Math.min(this.layers.length, MAX_LAYERS);
+    for (let i = 0; i < n; i++) {
+      const frames = source.read(i, this.scratch);
+      this.engine.pushSamples(i, this.scratch, frames);
+    }
+    const segments = this.engine.render(dt);
+    this.onStats?.({
+      fps: this.fps.fps,
+      low: this.fps.low,
+      segments,
+      pathMs: this.pathMs,
+      backend: this.engine.backend,
+      width: this.canvas.width,
+      height: this.canvas.height,
+      audio: this.player.running,
+    });
+    this.raf = requestAnimationFrame((tt) => this.frame(tt));
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    void this.player.close();
+    this.engine.dispose();
+  }
+}
