@@ -1,4 +1,4 @@
-import { frameSampleRange, tableForShape, type Layer } from '@phosphor/core';
+import { barAngle, frameSampleRange, tableForShape, type Layer } from '@phosphor/core';
 import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, type SeqVoice, type SeqVoiceOut } from './synth.js';
 import { mixSample } from './mix.js';
 
@@ -9,8 +9,6 @@ export interface FrameRendererOptions {
   readonly bpm?: number;
   /** Master gain before the soft clipper. Default 0.5 (XY audio is loud). */
   readonly gain?: number;
-  /** Rotation speed of mesh layers, radians per second (the live view uses 0.6). */
-  readonly spin?: number;
   /** How often wavetables are recomputed while spinning. Default 30 Hz, as live. */
   readonly retableHz?: number;
 }
@@ -38,7 +36,6 @@ export class FrameRenderer {
   private readonly left: Float32Array;
   private readonly right: Float32Array;
   private readonly gain: number;
-  private readonly spin: number;
   private readonly retableEvery: number;
   private nextRetable = 0;
 
@@ -54,14 +51,13 @@ export class FrameRenderer {
     this.left = new Float32Array(cap);
     this.right = new Float32Array(cap);
     this.gain = opts.gain ?? 0.5;
-    this.spin = opts.spin ?? 0.6;
     this.retableEvery = Math.max(1, Math.round(opts.sampleRate / (opts.retableHz ?? 30)));
   }
 
   private retable(sampleIndex: number): void {
-    const angle = (sampleIndex / this.opts.sampleRate) * this.spin;
+    const bar = barAngle(sampleIndex / this.opts.sampleRate, this.opts.bpm ?? 128);
     this.layers.forEach((layer, i) => {
-      const { table } = tableForShape(layer.shape, this.opts.sampleRate, layer.freqHz, angle);
+      const { table } = tableForShape(layer.shape, this.opts.sampleRate, layer.freqHz, bar * layer.picture.spin);
       setSeqVoiceTable(this.voices[i]!, table, sampleIndex === 0 ? 0 : 256);
     });
   }
@@ -84,7 +80,7 @@ export class FrameRenderer {
       const chunk = Math.min(n - pos, this.nextRetable - (start + pos));
       const b = this.buf;
       this.layers.forEach((layer, li) => {
-        const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0 };
+        const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture };
         renderSeqVoice(this.voices[li]!, params, { bpm, sample: start + pos, playing: true }, b, 0, chunk);
         const out = this.xyz[li]!;
         for (let k = 0; k < chunk; k++) {

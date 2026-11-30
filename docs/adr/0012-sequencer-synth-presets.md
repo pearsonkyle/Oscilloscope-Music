@@ -30,3 +30,12 @@ music (trance, acid, psytrance, techno, phonk) with visuals that move with it.
 - The low-pass changes both sound and shape; presets keep mesh layers' filters fairly open so
   shapes stay readable, and use the closed, resonant filter on Lissajous layers.
 - Pattern editing is tap-to-toggle for now; a full piano-roll editor belongs to the sequencer page.
+
+## Amendment (v0.5.0): picture separate from sound
+Drawing the filtered, driven signal made scenes look random: shapes smeared, rings squared off,
+and four full-screen layers piled on the centre. Each layer now has a `picture` (x, y, scale,
+pulse, warp, spin). The picture is the clean wavetable shape, bent toward the processed signal
+by `warp` (0 by default in presets, higher on acid lines where the squelch is the point), sized
+by the envelope (`pulse`), placed in the scene, with spin in turns per bar. Presets share one
+composition: frame ring (kick), centre subject, accents. The trade-off: at warp 0 the picture
+is no longer literally the audio signal; multiplexed XY output for a real scope is unchanged.

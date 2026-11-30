@@ -35,7 +35,23 @@ export interface SeqVoiceParams {
   readonly baseFreq: number;
   /** 0 = hidden / muted. */
   readonly gain: number;
+  /** How the layer is drawn. Omitted = full-screen, processed signal (schema 0.3.0 look). */
+  readonly picture?: Picture;
 }
+
+/** Where and how a layer is drawn, independent of how it sounds. */
+export interface Picture {
+  /** Centre in scope space (-1..1) and size (1 = full screen). */
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+  /** 0 = steady size, 1 = shrinks to nothing between hits. */
+  readonly pulse: number;
+  /** 0 = clean drawn shape, 1 = the filtered / driven / noisy signal. */
+  readonly warp: number;
+}
+
+const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.7, warp: 1 };
 
 export interface Transport {
   readonly bpm: number;
@@ -52,7 +68,6 @@ export interface SeqVoiceOut {
   vz: Float32Array;
 }
 
-const VISUAL_FLOOR = 0.3;
 
 /** Same values as core's DEFAULT_SYNTH (a test keeps them equal): an open, sustained drone. */
 export const NEUTRAL_SYNTH: Synth = {
@@ -142,6 +157,7 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const driveK = 1 + 4 * s.drive;
   const driveN = 1 / Math.tanh(driveK);
   const nyq = sr * 0.45;
+  const pic = p.picture ?? DEFAULT_PICTURE;
   if (!sequenced) {
     v.target = p.baseFreq;
     if (v.stage === 0 || v.stage === 3) v.stage = 1;
@@ -199,6 +215,8 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
       osc.phase -= 1;
       osc.wraps++;
     }
+    const cx = x;
+    const cy = y;
     // Noise burst follows the envelope.
     if (s.noise > 0) {
       v.rng ^= v.rng << 13;
@@ -247,10 +265,13 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
     const o = offset + i;
     out.l[o] = x * amp;
     out.r[o] = y * amp;
-    // The picture keeps a small figure between notes instead of a burnt-in centre dot.
-    const vis = VISUAL_FLOOR + (1 - VISUAL_FLOOR) * Math.min(1, v.env);
-    out.vx[o] = x * vis;
-    out.vy[o] = y * vis;
+    // Picture: the clean shape, bent toward the processed signal by `warp`, sized by the
+    // envelope (`pulse`) and placed in the scene. Kept on screen.
+    const vis = (1 - pic.pulse + pic.pulse * Math.min(1, v.env)) * pic.scale;
+    const px = pic.x + (cx + (x - cx) * pic.warp) * vis;
+    const py = pic.y + (cy + (y - cy) * pic.warp) * vis;
+    out.vx[o] = px > 1 ? 1 : px < -1 ? -1 : px;
+    out.vy[o] = py > 1 ? 1 : py < -1 ? -1 : py;
     out.vz[o] = z;
   }
 }

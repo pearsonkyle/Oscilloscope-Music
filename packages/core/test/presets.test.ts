@@ -113,7 +113,6 @@ describe('presets', () => {
 
 describe('schema 0.3.0', () => {
   it('layers without seq/synth (0.2.0 files) load with a drone and the default synth', () => {
-    expect(SCHEMA_VERSION).toBe('0.3.0');
     const { seq: _s, synth: _y, ...old } = demoProject().layers[0]!;
     const l = LayerSchema.parse(old);
     expect(l.seq).toBeNull();
@@ -182,5 +181,52 @@ describe('notesInWindow (note roll)', () => {
     expect(notes[0]).toEqual({ step: 0, n: 45, start: 0, dur: 0.0625, accent: true, slide: false });
     expect(notes[1]).toMatchObject({ n: 48, start: 0.25, dur: 0.125, slide: true });
     expect(notesInWindow(seq, 120, -1, -0.5)).toEqual([]);
+  });
+});
+
+describe('scene composition (schema 0.4.0)', () => {
+  it('0.3.0 layers load with the old full-screen look', async () => {
+    const { DEFAULT_PICTURE } = await import('../src/index.js');
+    const { picture: _p, ...old } = demoProject().layers[0]!;
+    expect(LayerSchema.parse(old).picture).toEqual(DEFAULT_PICTURE);
+    expect(DEFAULT_PICTURE).toMatchObject({ x: 0, y: 0, scale: 1, warp: 1 });
+    expect(SCHEMA_VERSION).toBe('0.4.0');
+  });
+  it('every preset is a composed scene: shapes fit the screen, stay mostly clean, and accents do not pile on the subject', () => {
+    for (const p of PRESETS) {
+      const layers = applyPreset(demoProject(), p).layers;
+      for (const l of layers) {
+        const pic = l.picture;
+        expect(Math.abs(pic.x) + pic.scale, `${p.id}/${l.name} fits horizontally`).toBeLessThanOrEqual(1.0001);
+        expect(Math.abs(pic.y) + pic.scale, `${p.id}/${l.name} fits vertically`).toBeLessThanOrEqual(1.0001);
+        if (l.shape.kind === 'mesh') expect(pic.warp, `${p.id}/${l.name} mesh stays readable`).toBeLessThanOrEqual(0.25);
+        expect(l.persistence).toBeLessThanOrEqual(0.3);
+      }
+      // One frame ring at most, and no two non-frame layers share a centre.
+      const inner = layers.filter((l) => l.picture.scale < 0.9);
+      expect(layers.length - inner.length).toBeLessThanOrEqual(1);
+      for (let i = 0; i < inner.length; i++)
+        for (let j = i + 1; j < inner.length; j++) {
+          const a = inner[i]!.picture;
+          const b = inner[j]!.picture;
+          expect(Math.hypot(a.x - b.x, a.y - b.y), `${p.id}: ${inner[i]!.name} vs ${inner[j]!.name}`).toBeGreaterThan(0.3);
+        }
+      // Scenes are left-right balanced.
+      const cx = inner.reduce((s, l) => s + l.picture.x * l.picture.scale, 0);
+      expect(Math.abs(cx)).toBeLessThan(0.05);
+    }
+  });
+  it('spin is locked to the bar: barAngle advances one turn per bar', async () => {
+    const { barAngle } = await import('../src/index.js');
+    expect(barAngle(0, 120)).toBe(0);
+    expect(barAngle(2, 120)).toBeCloseTo(2 * Math.PI, 10); // a bar at 120 BPM is 2 s
+    expect(barAngle(1, 240)).toBeCloseTo(2 * Math.PI, 10);
+  });
+  it('layer_update patches picture partially', () => {
+    const bus = new CommandBus(memoryStore(demoProject()));
+    const reg = createRegistry(coreTools);
+    reg.call({ bus }, 'layer_update', { layerId: 'layer_bass', patch: { picture: { x: 0.4, scale: 0.3 } } });
+    const pic = bus.state.layers.find((l) => l.id === 'layer_bass')!.picture;
+    expect(pic).toMatchObject({ x: 0.4, y: 0, scale: 0.3 });
   });
 });

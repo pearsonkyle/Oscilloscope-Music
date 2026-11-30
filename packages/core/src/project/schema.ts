@@ -3,7 +3,7 @@ import { HEX_COLOR, STEM_COLORS } from '../color.js';
 import { VIDEO_FORMAT_IDS } from '../video/formats.js';
 
 /** Project file schema version (semver). Bump MAJOR on breaking changes. */
-export const SCHEMA_VERSION = '0.3.0';
+export const SCHEMA_VERSION = '0.4.0';
 
 export const LayerType = z.enum(['osci_mesh', 'lissajous', 'svg', 'image_trace', 'shader', 'video']);
 export const FreqLock = z.enum(['note', 'stem_pitch', 'free']);
@@ -68,6 +68,24 @@ export const DEFAULT_SYNTH: Synth = {
   level: 1,
 };
 
+/** How a layer is drawn in the scene, independent of how it sounds. */
+export const PictureSchema = z.object({
+  /** Centre in scope space (-1..1). */
+  x: z.number().min(-1).max(1),
+  y: z.number().min(-1).max(1),
+  /** Size: 1 fills the screen. */
+  scale: z.number().min(0.02).max(1),
+  /** 0 = steady size, 1 = shrinks to nothing between hits. */
+  pulse: z.number().min(0).max(1),
+  /** 0 = clean drawn shape, 1 = the filtered / driven / noisy signal. */
+  warp: z.number().min(0).max(1),
+  /** Turns per bar (negative = the other way). Locked to the tempo, so motion loops with the music. */
+  spin: z.number().min(-2).max(2),
+});
+
+/** The 0.3.0 look: full screen, processed signal, slow spin. */
+export const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.7, warp: 1, spin: 0.125 };
+
 export const LayerSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(64),
@@ -84,6 +102,8 @@ export const LayerSchema = z.object({
   /** Added in 0.3.0. null = drone at freqHz (the 0.2.0 behaviour). */
   seq: SequenceSchema.nullable().default(null),
   synth: SynthSchema.default(() => ({ ...DEFAULT_SYNTH })),
+  /** Added in 0.4.0. */
+  picture: PictureSchema.default(() => ({ ...DEFAULT_PICTURE })),
 });
 
 export const StemSchema = z.object({
@@ -144,6 +164,7 @@ export type Shape = z.infer<typeof ShapeSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type Sequence = z.infer<typeof SequenceSchema>;
 export type Synth = z.infer<typeof SynthSchema>;
+export type Picture = z.infer<typeof PictureSchema>;
 export type VideoSettings = z.infer<typeof VideoSettingsSchema>;
 export type Overlays = z.infer<typeof OverlaysSchema>;
 
@@ -178,6 +199,7 @@ export function demoProject(): Project {
     shape,
     seq: null,
     synth: { ...DEFAULT_SYNTH },
+    picture: { ...DEFAULT_PICTURE },
   });
   return {
     ...createProject('Untitled'),

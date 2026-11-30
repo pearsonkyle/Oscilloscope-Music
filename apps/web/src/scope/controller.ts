@@ -125,7 +125,8 @@ export class ScopeController {
       this.engine.setQuality(TIERS[changed]);
       console.info(`[phosphor] render tier -> ${changed} (${this.fps.fps.toFixed(0)} fps)`);
     }
-    if (this.rotate) this.angle += dt * 0.6;
+    // Bar angle: one turn per bar, so each layer's spin loops with the music.
+    if (this.rotate) this.angle += (dt * this.bpm * 2 * Math.PI) / 240;
     this.sinceRetable += dt;
     if (this.sinceRetable >= 1 / RETABLE_HZ) {
       this.sinceRetable = 0;

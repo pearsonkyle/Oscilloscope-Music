@@ -1,4 +1,4 @@
-import { noteName, parsePattern, type Layer, type Synth } from '@phosphor/core';
+import { noteName, parsePattern, type Layer, type Picture, type Synth } from '@phosphor/core';
 import { callTool } from '../state/store';
 
 type Knob = { key: keyof Synth; label: string; min: number; max: number; step: number };
@@ -16,6 +16,17 @@ const KNOBS: Knob[] = [
   { key: 'level', label: 'level', min: 0, max: 1.5, step: 0.01 },
 ];
 
+type PicKnob = { key: keyof Picture; label: string; min: number; max: number; step: number };
+const PICTURE: PicKnob[] = [
+  { key: 'x', label: 'position x', min: -1, max: 1, step: 0.01 },
+  { key: 'y', label: 'position y', min: -1, max: 1, step: 0.01 },
+  { key: 'scale', label: 'size', min: 0.05, max: 1, step: 0.01 },
+  { key: 'pulse', label: 'pulse', min: 0, max: 1, step: 0.01 },
+  { key: 'warp', label: 'warp', min: 0, max: 1, step: 0.01 },
+  { key: 'spin', label: 'spin /bar', min: -2, max: 2, step: 0.125 },
+];
+const setPicture = (layer: Layer, key: keyof Picture, value: number) => callTool('layer_update', { layerId: layer.id, patch: { picture: { [key]: value } } }, 'ui');
+
 const setSynth = (layer: Layer, key: keyof Synth, value: number) => callTool('layer_update', { layerId: layer.id, patch: { synth: { [key]: value } } }, 'ui');
 
 /** Sound controls for the selected layer: synth knobs and a tap-to-toggle step pattern. */
@@ -29,6 +40,14 @@ export function SynthPanel({ layer }: { layer: Layer }) {
   };
   return (
     <div className="synth-panel">
+      <h3>Picture</h3>
+      {PICTURE.map((k) => (
+        <label key={k.key} className="field">
+          <span>{k.label}</span>
+          <input type="range" min={k.min} max={k.max} step={k.step} value={layer.picture[k.key]} onChange={(e) => setPicture(layer, k.key, Number(e.target.value))} aria-label={k.label} />
+        </label>
+      ))}
+      <p className="dim small">Warp 0 draws the clean shape; raise it to let the filter and drive bend the picture.</p>
       <h3>Pattern</h3>
       {seq ? (
         <div className="steps" role="group" aria-label="Step pattern" data-testid="steps">

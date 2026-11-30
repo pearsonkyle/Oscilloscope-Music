@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { Sequence, Synth, Wavetable } from '@phosphor/core';
+import type { Picture, Sequence, Synth, Wavetable } from '@phosphor/core';
 import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, NEUTRAL_SYNTH, type SeqVoice, type SeqVoiceOut, type SeqVoiceParams } from '../synth.js';
 import { mixSample } from '../mix.js';
 import { ringFromBuffer, ringWrite, type Ring } from '../ring.js';
@@ -15,7 +15,7 @@ export type OutputMode = 'mix' | 'solo' | 'multiplex';
 
 export type OsciMessage =
   | { type: 'table'; layer: number; x: Float32Array; y: Float32Array; z: Float32Array }
-  | { type: 'params'; layer: number; seq: Sequence | null; synth: Synth; baseFreq: number; gain: number }
+  | { type: 'params'; layer: number; seq: Sequence | null; synth: Synth; picture: Picture; baseFreq: number; gain: number }
   | { type: 'ring'; layer: number; buffer: SharedArrayBuffer }
   | { type: 'output'; mode: OutputMode; solo: number }
   | { type: 'transport'; bpm: number; restart: boolean };
@@ -54,7 +54,7 @@ class OsciSynth extends AudioWorkletProcessor {
         setSeqVoiceTable(this.voices[m.layer]!, { x: m.x, y: m.y, z: m.z } as Wavetable, 256);
         break;
       case 'params':
-        this.params[m.layer] = { seq: m.seq, synth: m.synth, baseFreq: Math.min(2000, Math.max(1, m.baseFreq)), gain: Math.min(1, Math.max(0, m.gain)) };
+        this.params[m.layer] = { seq: m.seq, synth: m.synth, picture: m.picture, baseFreq: Math.min(2000, Math.max(1, m.baseFreq)), gain: Math.min(1, Math.max(0, m.gain)) };
         break;
       case 'ring':
         this.rings[m.layer] = ringFromBuffer(m.buffer);

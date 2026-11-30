@@ -61,13 +61,13 @@ export class OsciPlayer {
     this.post({ type: 'transport', bpm, restart });
   }
 
-  /** Recompute layer wavetables (orbit angle animates meshes) and send them to the worklet. */
+  /** Recompute layer wavetables and send them to the worklet. `angle` is the bar angle (one turn per bar). */
   updateLayers(layers: readonly Layer[], angle: number): void {
     this.lastStats = [];
     layers.slice(0, this.layerCount).forEach((layer, i) => {
-      const { table, stats } = tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle);
+      const { table, stats } = tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle * layer.picture.spin);
       this.lastStats.push(stats);
-      this.post({ type: 'params', layer: i, seq: layer.seq, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0 });
+      this.post({ type: 'params', layer: i, seq: layer.seq, synth: layer.synth, picture: layer.picture, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0 });
       this.post({ type: 'table', layer: i, x: table.x, y: table.y, z: table.z });
     });
   }

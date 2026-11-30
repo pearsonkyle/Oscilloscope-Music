@@ -2,6 +2,15 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.5.0 — 2026-11-30
+
+### Changed
+- **Coherent visuals.** Each layer now has a `picture`: position, size, pulse depth, warp and beat-locked spin, separate from its sound. Shapes are drawn clean by default (warp 0); warp lets the filter and drive bend the picture when wanted.
+- **Presets are composed scenes**: the kick is a ring framing the screen, the main voice is the centre subject, and accents sit above/below or flank it. Lower persistence for crisp lines.
+- Spin is locked to the bar (turns per bar), so motion loops with the music. Rings no longer drift into lines.
+- Inspector: Picture controls (position, size, pulse, warp, spin).
+- Project schema 0.4.0 (`picture` per layer; older files keep their look). Tool schema 0.4.0 (`layer_update` takes `picture`).
+
 ## 0.4.0 — 2026-11-30
 
 ### Added

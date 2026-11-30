@@ -118,3 +118,40 @@ describe('worklet defaults', () => {
     expect(NEUTRAL_SYNTH).toEqual(DEFAULT_SYNTH);
   });
 });
+
+describe('picture path (coherent visuals)', () => {
+  const R = 0.8; // the test Lissajous table has amplitude 0.8
+  const acid = { cutoff: 0.1, resonance: 0.9, envMod: 0.8, drive: 0.8, noise: 0.3, sustain: 1 };
+  const circleErr = (o: { vx: Float32Array; vy: Float32Array }, cx: number, cy: number, r: number, from: number) => {
+    let worst = 0;
+    for (let i = from; i < o.vx.length; i++) worst = Math.max(worst, Math.abs(Math.hypot(o.vx[i]! - cx, o.vy[i]! - cy) - r));
+    return worst;
+  };
+  it('warp 0 draws the clean shape even under a screaming filter, drive and noise', () => {
+    const o = render({ synth: acid, picture: { x: 0, y: 0, scale: 1, pulse: 0, warp: 0 } }, 4800);
+    expect(circleErr(o, 0, 0, R, 600)).toBeLessThan(0.01);
+    // The sound is still processed.
+    let diff = 0;
+    for (let i = 600; i < 4800; i++) diff = Math.max(diff, Math.abs(o.l[i]! - o.vx[i]!));
+    expect(diff).toBeGreaterThan(0.1);
+  });
+  it('warp 1 shows the processed signal (the old behaviour)', () => {
+    const o = render({ synth: acid, picture: { x: 0, y: 0, scale: 1, pulse: 0, warp: 1 } }, 4800);
+    expect(circleErr(o, 0, 0, R, 600)).toBeGreaterThan(0.1);
+  });
+  it('place moves and sizes the shape', () => {
+    const o = render({ picture: { x: 0.5, y: -0.25, scale: 0.3, pulse: 0, warp: 0 } }, 2400);
+    expect(circleErr(o, 0.5, -0.25, 0.3 * R, 600)).toBeLessThan(0.01);
+  });
+  it('pulse sets how far the shape shrinks between hits', () => {
+    const p = { seq: seq('A2 . . .'), synth: { decay: 0.03, sustain: 0, release: 0.01 } };
+    const deep = render({ ...p, picture: { x: 0, y: 0, scale: 1, pulse: 1, warp: 0 } }, 4 * SPS);
+    const shallow = render({ ...p, picture: { x: 0, y: 0, scale: 1, pulse: 0.2, warp: 0 } }, 4 * SPS);
+    expect(peak(deep.vx, 3 * SPS)).toBeLessThan(0.02);
+    expect(peak(shallow.vx, 3 * SPS)).toBeCloseTo(0.8 * R, 2);
+  });
+  it('the picture never leaves the screen', () => {
+    const o = render({ synth: acid, picture: { x: 0.9, y: 0.9, scale: 1, pulse: 0.5, warp: 1 } }, 4800);
+    expect(bad(o)).toBe(false);
+  });
+});

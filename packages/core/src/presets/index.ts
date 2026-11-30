@@ -1,4 +1,4 @@
-import { DEFAULT_SYNTH, defaultVideo, type Layer, type Project, type Sequence, type Shape, type Synth } from '../project/schema.js';
+import { DEFAULT_SYNTH, defaultVideo, type Layer, type Picture, type Project, type Sequence, type Shape, type Synth } from '../project/schema.js';
 import { parsePattern } from '../music/sequence.js';
 import { midiToFreq } from '../music/notes.js';
 
@@ -13,6 +13,8 @@ export interface PresetLayer {
   readonly baseNote: number;
   readonly seq: Sequence | null;
   readonly synth: Partial<Synth>;
+  /** Place in the scene. Presets default to a clean, gently pulsing shape. */
+  readonly picture: Partial<Picture>;
   readonly intensity?: number;
   readonly persistence?: number;
   readonly glow?: number;
@@ -32,7 +34,21 @@ const seq = (pattern: string, gate = 0.6): Sequence => ({ steps: parsePattern(pa
 const liss = (a: number, b: number, phase = Math.PI / 2): Shape => ({ kind: 'lissajous', a, b, phase });
 const mesh = (primitive: 'cube' | 'icosphere' | 'mushroom' | 'torus' | 'pyramid' | 'star'): Shape => ({ kind: 'mesh', primitive, subdivisions: 0 });
 
-/** Four-on-the-floor kick: a circle that punches outward as the pitch sweeps down. */
+/** Preset look: crisp shapes that breathe with the music instead of smearing. */
+const PRESET_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.3, warp: 0.1, spin: 0.125 };
+
+/**
+ * Scene slots. Every preset is composed the same way: the kick is a ring framing the screen,
+ * the main voice is the centre subject, and two accents sit above and below (or flank it).
+ */
+const FRAME: Partial<Picture> = { scale: 0.97, pulse: 0.1, warp: 0, spin: 0 };
+const CENTRE: Partial<Picture> = { scale: 0.5 };
+const TOP: Partial<Picture> = { y: 0.62, scale: 0.26 };
+const BOTTOM: Partial<Picture> = { y: -0.62, scale: 0.26 };
+const LEFT: Partial<Picture> = { x: -0.6, y: -0.34, scale: 0.3 };
+const RIGHT: Partial<Picture> = { x: 0.6, y: -0.34, scale: 0.3 };
+
+/** Four-on-the-floor kick: a ring around the scene that punches on every hit. */
 const kick = (note: string, synth: Partial<Synth> = {}, pattern = `${note} . . . ${note} . . . ${note} . . . ${note} . . .`): PresetLayer => ({
   role: 'drums',
   name: 'Kick',
@@ -41,7 +57,9 @@ const kick = (note: string, synth: Partial<Synth> = {}, pattern = `${note} . . .
   baseNote: 33,
   seq: seq(pattern, 0.9),
   synth: { pitchDrop: 30, pitchDecay: 0.045, decay: 0.28, sustain: 0, release: 0.05, drive: 0.35, level: 1.2, ...synth },
-  persistence: 0.18,
+  picture: FRAME,
+  persistence: 0.12,
+  glow: 0.35,
 });
 
 /**
@@ -66,6 +84,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 40,
         seq: seq('. . E2 . . . E2 . . . E2 . . . G2 . | . . E2 . . . E2 . . . D2 . . . B1 .', 0.7),
         synth: { cutoff: 0.32, resonance: 0.3, envMod: 0.45, decay: 0.16, sustain: 0, release: 0.04, drive: 0.25 },
+        picture: { ...CENTRE, y: -0.08, pulse: 0.35 },
       },
       {
         role: 'vocals',
@@ -75,6 +94,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 52,
         seq: seq('E3> E3 E3 . E3 E3 G3 . E3> E3 E3 . D3 D3 B2 . | E3> E3 E3 . E3 E3 A3 . G3> G3 G3 . F#3 F#3 D3 .', 0.55),
         synth: { cutoff: 0.55, resonance: 0.35, envMod: 0.5, decay: 0.12, sustain: 0.15, release: 0.04, accent: 0.45, drive: 0.45 },
+        picture: { ...TOP, warp: 0.25, spin: 0.25 },
       },
       {
         role: 'other',
@@ -84,6 +104,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 76,
         seq: seq('E5 . E5> . E5 . E5> . E5 . E5> . E5 . E5> E5', 0.3),
         synth: { noise: 0.85, decay: 0.035, sustain: 0, release: 0.02, cutoff: 0.95, accent: 0.6, level: 0.45 },
+        picture: { ...BOTTOM, pulse: 0.6, warp: 0.15, spin: 0.5 },
         persistence: 0.12,
       },
     ],
@@ -105,6 +126,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 45,
         seq: seq('A1 A2~ A1 . C2> A1 A2~ G1 A1 . D#2> A1 C2~ D2 A1> . | A1 A2~ A1 . C2> A1 E2~ G2 A1 . A2> G2~ E2 D2 C2> A1', 0.55),
         synth: { cutoff: 0.16, resonance: 0.86, envMod: 0.75, decay: 0.24, sustain: 0.05, release: 0.03, accent: 0.85, glide: 0.06, drive: 0.6 },
+        picture: { ...CENTRE, scale: 0.55, warp: 0.55, pulse: 0.25, spin: 0.25 },
         glow: 0.7,
       },
       {
@@ -115,6 +137,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 45,
         seq: seq('A2 . . A2 . . A2 . . A2 . . A2 . C3 . | A2 . . A2 . . A2 . . A2 . . E3> . D3 .', 0.5),
         synth: { cutoff: 0.38, resonance: 0.55, envMod: 0.55, decay: 0.18, sustain: 0, release: 0.08, drive: 0.4, level: 0.8 },
+        picture: { ...TOP, pulse: 0.5 },
       },
       {
         role: 'other',
@@ -124,6 +147,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 69,
         seq: seq('A5 A5 A5> A5 A5 A5 A5> A5 A5 A5 A5> A5 A5 A5 A5> A5', 0.25),
         synth: { noise: 0.8, decay: 0.03, sustain: 0, release: 0.015, accent: 0.7, level: 0.35 },
+        picture: { ...BOTTOM, pulse: 0.5, spin: 0.25 },
         persistence: 0.1,
       },
     ],
@@ -145,6 +169,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 42,
         seq: seq('. F#1 F#1 F#1 . F#1 F#1 F#1 . F#1 F#1 F#1 . F#1 A1 F#1', 0.7),
         synth: { cutoff: 0.8, resonance: 0.2, envMod: 0.15, decay: 0.09, sustain: 0.35, release: 0.03, drive: 0.35, level: 0.8 },
+        picture: { ...LEFT, pulse: 0.4, spin: 0.25 },
         glow: 0.6,
       },
       {
@@ -155,6 +180,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 54,
         seq: seq('F#3 . A3~ B3 . F#3> . E3 F#3 . C#4~ B3 . A3 F#3> . | F#3 . A3~ B3 . F#3> . E3 D3 . E3~ F#3 . C#3 F#3> .', 0.5),
         synth: { cutoff: 0.28, resonance: 0.78, envMod: 0.7, decay: 0.2, sustain: 0.1, release: 0.05, accent: 0.7, glide: 0.05, drive: 0.4 },
+        picture: { ...RIGHT, warp: 0.3, pulse: 0.4, spin: 0.25 },
       },
       {
         role: 'other',
@@ -164,8 +190,8 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 30,
         seq: seq('F#1 . . . . . . . . . . . . . . . | D1 . . . . . . . . . . . E1 . . .', 1),
         synth: { cutoff: 0.95, attack: 0.05, decay: 1.2, sustain: 0.7, release: 0.4, level: 0.5 },
-        persistence: 0.6,
-        glow: 0.8,
+        picture: { ...CENTRE, y: 0.12, scale: 0.6, pulse: 0.15 },
+        glow: 0.6,
       },
     ],
   },
@@ -186,6 +212,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 38,
         seq: seq('. D1 D1 . . D1 D1 . . D1 D1 . . D1 F1 .', 0.8),
         synth: { cutoff: 0.18, resonance: 0.25, envMod: 0.25, decay: 0.2, sustain: 0.1, release: 0.06, drive: 0.5 },
+        picture: { ...CENTRE, pulse: 0.35 },
       },
       {
         role: 'vocals',
@@ -195,6 +222,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 50,
         seq: seq('. . . D3 . . D3 . . . . F3> . . D3 . | . . . D3 . . D3 . . . . A3> . . G3 .', 0.45),
         synth: { cutoff: 0.3, resonance: 0.7, envMod: 0.6, decay: 0.25, sustain: 0, release: 0.12, accent: 0.5, drive: 0.3, level: 0.85 },
+        picture: { ...TOP, pulse: 0.6, spin: 0.25 },
       },
       {
         role: 'other',
@@ -204,6 +232,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 74,
         seq: seq('. . D5> . . . D5> . . . D5> . . . D5> D5', 0.4),
         synth: { noise: 0.7, decay: 0.12, sustain: 0, release: 0.05, accent: 0.5, level: 0.4 },
+        picture: { ...BOTTOM, pulse: 0.6, spin: 0.5 },
       },
     ],
   },
@@ -227,6 +256,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 60,
         seq: seq('. . . . . . . . C4> . . . . . . .', 0.5),
         synth: { noise: 0.95, decay: 0.14, sustain: 0, release: 0.05, cutoff: 0.8, accent: 0.4, level: 0.6 },
+        picture: { ...BOTTOM, pulse: 0.8, spin: 0 },
       },
       {
         role: 'vocals',
@@ -236,6 +266,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 75,
         seq: seq('D#5> . D#5 . A#4 . D#5 . C#5> . A#4 . G#4 . A#4 . | D#5> . D#5 . A#4 . F#5 . F5> . D#5 . C#5 . A#4 .', 0.4),
         synth: { cutoff: 0.72, resonance: 0.3, envMod: 0.3, decay: 0.12, sustain: 0, release: 0.04, accent: 0.4, drive: 0.6, level: 0.55 },
+        picture: { ...CENTRE, scale: 0.42, warp: 0.3, pulse: 0.45, spin: 0.5 },
       },
       {
         role: 'other',
@@ -245,6 +276,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 84,
         seq: seq('C6 . C6 C6 C6 . C6 . C6 . C6 C6 C6 C6 C6 .', 0.25),
         synth: { noise: 0.9, decay: 0.03, sustain: 0, release: 0.015, level: 0.3 },
+        picture: { ...TOP, pulse: 0.6, spin: 0.5 },
         persistence: 0.1,
       },
     ],
@@ -262,7 +294,7 @@ export function applyPreset(project: Project, preset: Preset): Project {
     stemId: null,
     color: l.color,
     intensity: l.intensity ?? 1,
-    persistence: l.persistence ?? 0.3,
+    persistence: l.persistence ?? 0.2,
     glow: l.glow ?? 0.5,
     freqHz: Math.round(midiToFreq(l.baseNote) * 100) / 100,
     freqLock: 'note',
@@ -270,6 +302,7 @@ export function applyPreset(project: Project, preset: Preset): Project {
     shape: l.shape,
     seq: l.seq,
     synth: { ...DEFAULT_SYNTH, ...l.synth },
+    picture: { ...PRESET_PICTURE, ...l.picture },
   }));
   return {
     ...project,

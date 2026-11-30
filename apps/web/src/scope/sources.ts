@@ -63,7 +63,7 @@ export class LocalSource implements SampleSource {
   updateLayers(layers: readonly Layer[], angle: number): void {
     this.layers = layers;
     layers.slice(0, this.voices.length).forEach((layer, i) => {
-      setSeqVoiceTable(this.voices[i]!, tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle).table, 256);
+      setSeqVoiceTable(this.voices[i]!, tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle * layer.picture.spin).table, 256);
     });
   }
 
@@ -72,7 +72,7 @@ export class LocalSource implements SampleSource {
     const l = this.layers[layer];
     if (!v?.osc.table || !l) return 0;
     const n = this.frames();
-    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0 }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
+    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
     this.advanced = true;
     const b = this.buf;
     for (let i = 0; i < n; i++) {

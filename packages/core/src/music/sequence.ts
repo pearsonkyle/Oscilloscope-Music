@@ -53,3 +53,6 @@ export function notesInWindow(seq: Sequence, bpm: number, t0: number, t1: number
   }
   return out;
 }
+
+/** Radians of one-turn-per-bar rotation at `seconds` into the song (4/4). */
+export const barAngle = (seconds: number, bpm: number): number => (seconds * bpm * 2 * Math.PI) / 240;
