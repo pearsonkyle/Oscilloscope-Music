@@ -68,3 +68,27 @@ export function ringReadLatest(ring: Ring, out: Float32Array, max: number): numb
   Atomics.store(ring.header, 1, w);
   return n;
 }
+
+/**
+ * Consumer: like ringReadLatest, but stops `delay` frames short of the newest one, so the
+ * picture can wait for the sound card (output latency) and stay in step with what is heard.
+ * Frames are never returned twice; if the reader has fallen more than `max` behind the
+ * delayed point, the oldest are skipped.
+ */
+export function ringReadDelayed(ring: Ring, out: Float32Array, max: number, delay: number): number {
+  const w = Atomics.load(ring.header, 0);
+  const r = Atomics.load(ring.header, 1);
+  const hold = Math.min(Math.max(0, Math.floor(delay)), ring.capacity >> 1);
+  const end = (w - hold) | 0;
+  const unread = (end - r) | 0;
+  if (unread <= 0) return 0;
+  const n = Math.min(unread, max, Math.floor(out.length / RING_FRAME), ring.capacity - hold);
+  for (let i = 0; i < n; i++) {
+    const src = ((end - n + i) & ring.mask) * RING_FRAME;
+    out[i * RING_FRAME] = ring.data[src]!;
+    out[i * RING_FRAME + 1] = ring.data[src + 1]!;
+    out[i * RING_FRAME + 2] = ring.data[src + 2]!;
+  }
+  Atomics.store(ring.header, 1, end);
+  return n;
+}

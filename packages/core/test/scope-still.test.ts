@@ -168,12 +168,12 @@ describe('scope tools', () => {
 
   it('scope_set_signal switches between scope-true and studio, undoably', () => {
     const { bus, reg, ctx } = setup();
-    expect(bus.state.signal).toBe('scope');
-    const out = reg.call(ctx, 'scope_set_signal', { mode: 'studio' });
     expect(bus.state.signal).toBe('studio');
+    const out = reg.call(ctx, 'scope_set_signal', { mode: 'scope' });
+    expect(bus.state.signal).toBe('scope');
     expect(out.historyId).toBeDefined();
     bus.undo();
-    expect(bus.state.signal).toBe('scope');
+    expect(bus.state.signal).toBe('studio');
     expect(() => reg.call(ctx, 'scope_set_signal', { mode: 'loud' })).toThrow(ToolError);
   });
 
@@ -194,5 +194,18 @@ describe('scope tools', () => {
     expect(() => reg.call(ctx, 'scope_still', {})).toThrow(/cannot render/i);
     const withRender = setup(fakeRender);
     expect(() => withRender.reg.call(withRender.ctx, 'scope_still', { windowMs: 99999 })).toThrow(ToolError);
+  });
+
+  it('scope_still can draw one layer alone, and rejects unknown layers', () => {
+    const seen: (number | undefined)[] = [];
+    const { reg, ctx, bus } = setup((layers, o) => {
+      seen.push(o.solo);
+      return fakeRender(layers, o);
+    });
+    const id = bus.state.layers[1]!.id;
+    const out = reg.call(ctx, 'scope_still', { layerId: id });
+    expect(seen).toEqual([1]);
+    expect((out.result as { layerId: string }).layerId).toBe(id);
+    expect(() => reg.call(ctx, 'scope_still', { layerId: 'nope' })).toThrow(/No layer/);
   });
 });

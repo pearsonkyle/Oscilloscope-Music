@@ -1,13 +1,6 @@
 import { composeStill, tableForShape, type Layer, type Project } from '@phosphor/core';
 import { encodeWav, renderOffline, renderScopeSignal } from '@phosphor/audio';
 
-/** Scope-correct stereo WAV (L = X, R = Y) of one layer: 48 kHz / 24-bit, no processing. */
-export function layerToWav(layer: Layer, seconds = 10, sampleRate = 48000): Blob {
-  const { table } = tableForShape(layer.shape, sampleRate, layer.freqHz, 0);
-  const { left, right } = renderOffline({ table, freqHz: layer.freqHz, sampleRate, seconds });
-  return new Blob([encodeWav({ channels: [left, right], sampleRate, format: 'pcm24' }) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' });
-}
-
 /** 2N-channel WAV (one XY pair per layer) + layers.json colour manifest. */
 export function layersToMultichannel(layers: readonly Layer[], seconds = 10, sampleRate = 48000): { wav: Blob; manifest: string } {
   const channels: Float32Array[] = [];
@@ -26,22 +19,33 @@ export function layersToMultichannel(layers: readonly Layer[], seconds = 10, sam
 
 const MAX_LAYERS = 4;
 
+/** Index of a layer among the drawable ones, or undefined for "all layers". */
+const soloIndex = (project: Project, layerId: string | null | undefined): number | undefined => {
+  if (!layerId) return undefined;
+  const i = project.layers.slice(0, MAX_LAYERS).findIndex((l) => l.id === layerId);
+  if (i < 0) throw new RangeError(`layer ${layerId} cannot be exported (only the first ${MAX_LAYERS} layers are drawn)`);
+  return i;
+};
+
 /**
  * The scope-true song as a stereo WAV (L = X, R = Y, 48 kHz / 24-bit, full scale, no
- * processing): play it into an oscilloscope in XY mode and it draws the scene.
+ * processing): play it into an oscilloscope in XY mode and it draws the scene. With a
+ * layerId it holds that layer alone (its pattern, size and place), hidden or not.
  */
-export function scopeWav(project: Project, seconds: number, sampleRate = 48000): Blob {
-  const sig = renderScopeSignal(project.layers.slice(0, MAX_LAYERS), { sampleRate, bpm: project.bpm, seconds: Math.min(600, Math.max(1, seconds)) });
+export function scopeWav(project: Project, seconds: number, layerId?: string | null, sampleRate = 48000): Blob {
+  const solo = soloIndex(project, layerId);
+  const sig = renderScopeSignal(project.layers.slice(0, MAX_LAYERS), { sampleRate, bpm: project.bpm, seconds: Math.min(600, Math.max(1, seconds)), ...(solo !== undefined ? { solo } : {}) });
   return new Blob([encodeWav({ channels: [sig.x, sig.y], sampleRate, format: 'pcm24' }) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' });
 }
 
 /**
  * A PNG still of the scope signal at a song time (default: the downbeat of bar 2, when every
- * part hits): the picture and the waveforms that draw it.
+ * part hits): the picture and the waveforms that draw it. With a layerId, that layer alone.
  */
-export function scopeStillPng(project: Project, atSec: number = 240 / project.bpm, size = 768): Blob {
+export function scopeStillPng(project: Project, layerId?: string | null, atSec: number = 240 / project.bpm, size = 768): Blob {
   const layers = project.layers.slice(0, MAX_LAYERS);
-  const sig = renderScopeSignal(layers, { sampleRate: 48000, bpm: project.bpm, seconds: 0.1, startSec: Math.max(0, atSec) });
+  const solo = soloIndex(project, layerId);
+  const sig = renderScopeSignal(layers, { sampleRate: 48000, bpm: project.bpm, seconds: 0.1, startSec: Math.max(0, atSec), ...(solo !== undefined ? { solo } : {}) });
   const still = composeStill(sig, { size, colors: layers.map((l) => l.color) });
   return new Blob([still.png as Uint8Array<ArrayBuffer>], { type: 'image/png' });
 }

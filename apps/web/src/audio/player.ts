@@ -1,5 +1,5 @@
 import { tableForShape, type Layer, type OsciStats } from '@phosphor/core';
-import { createRing, type OsciMessage, type OutputMode, type Ring } from '@phosphor/audio';
+import { createRing, ringWrite, type OsciFrames, type OsciMessage, type OutputMode, type Ring } from '@phosphor/audio';
 import workletUrl from '@phosphor/audio/worklets/osci-synth?worker&url';
 
 export const RING_CAPACITY = 16384;
@@ -31,8 +31,14 @@ export class OsciPlayer {
       await this.ctx.resume();
       return;
     }
-    if (!globalThis.crossOriginIsolated) throw new Error('Page is not cross-origin isolated; SharedArrayBuffer audio rings are unavailable.');
-    const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    // Ask for 48 kHz; a device that refuses runs at its own rate. Everything downstream uses
+    // the context's real rate, so pitch and tempo are the same either way.
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    } catch {
+      ctx = new AudioContext();
+    }
     await ctx.audioWorklet.addModule(workletUrl);
     const node = new AudioWorkletNode(ctx, 'phosphor-osci', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     const gain = ctx.createGain();
@@ -41,7 +47,41 @@ export class OsciPlayer {
     this.ctx = ctx;
     this.node = node;
     this.gain = gain;
-    this.rings.forEach((ring, layer) => this.post({ type: 'ring', layer, buffer: ring.buffer as SharedArrayBuffer }));
+    if (this.shared) {
+      this.rings.forEach((ring, layer) => this.post({ type: 'ring', layer, buffer: ring.buffer as SharedArrayBuffer }));
+    } else {
+      // Not cross-origin isolated (no SharedArrayBuffer): the worklet posts the picture back
+      // and we fill the same rings here. Sound is identical; the picture runs ~20 ms behind.
+      node.port.onmessage = (e: MessageEvent<OsciFrames>) => this.onFrames(e.data);
+      this.post({ type: 'stream', layers: this.layerCount });
+    }
+    // iOS starts contexts suspended even inside a tap.
+    if (ctx.state !== 'running') await ctx.resume();
+  }
+
+  /**
+   * How many frames the picture should wait so it lands with the sound: the output latency
+   * (large on Bluetooth and phones), less the delay the stream fallback already adds.
+   */
+  get pictureDelayFrames(): number {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    const latency = (ctx.outputLatency || 0) + (ctx.baseLatency || 0) - (this.shared ? 0 : 0.03);
+    return Math.round(Math.min(0.17, Math.max(0, latency)) * ctx.sampleRate);
+  }
+
+  /** True when the rings are shared with the audio thread (the page is cross-origin isolated). */
+  get shared(): boolean {
+    return typeof SharedArrayBuffer !== 'undefined' && this.rings[0]?.buffer instanceof SharedArrayBuffer;
+  }
+
+  private onFrames(m: OsciFrames): void {
+    if (m?.type !== 'frames' || !Array.isArray(m.data)) return;
+    m.data.slice(0, this.rings.length).forEach((d, layer) => {
+      const ring = this.rings[layer]!;
+      const n = Math.min(m.frames, Math.floor(d.length / 3));
+      for (let i = 0; i < n; i++) ringWrite(ring, d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!);
+    });
   }
 
   async stop(): Promise<void> {

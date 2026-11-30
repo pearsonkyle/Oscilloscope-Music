@@ -74,7 +74,7 @@ export class ScopeController {
   }
 
   private bpm = 128;
-  private signal: Project['signal'] = 'scope';
+  private signal: Project['signal'] = 'studio';
   private solo: number | null = null;
 
   /** scope = one beam draws the layers in turn and is the sound; studio = layered mix. */

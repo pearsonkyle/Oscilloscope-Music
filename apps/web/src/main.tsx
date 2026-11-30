@@ -4,7 +4,7 @@ import { App } from './App';
 import { bus } from './state/store';
 import './styles.css';
 
-if (!globalThis.crossOriginIsolated) console.warn('[phosphor] not cross-origin isolated: SharedArrayBuffer/threaded WASM disabled');
+if (!globalThis.crossOriginIsolated) console.info('[phosphor] not cross-origin isolated: audio uses the message fallback, WASM runs single-threaded');
 
 // Global undo/redo shortcuts (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z), skipped while typing.
 window.addEventListener('keydown', (e: KeyboardEvent) => {

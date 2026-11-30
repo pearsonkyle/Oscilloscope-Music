@@ -138,4 +138,24 @@ describe('scope-true rendering', () => {
     const b = renderScopeSignal(layers, { sampleRate: SR, bpm: 128, seconds: 0.1, startSec: 0.2 });
     expect([...b.x]).toEqual([...a.x.subarray(9600)]);
   });
+
+  it('solo renders one layer alone: the WAV is exactly that layer’s own picture, hidden or not', () => {
+    const layers = sceneLayers().map((l, i) => (i === 2 ? { ...l, visible: false } : l));
+    const solo = renderScopeSignal(layers, { sampleRate: SR, bpm: 128, seconds: 0.5, solo: 2 });
+    expect(new Set(solo.owner).has(0)).toBe(false);
+    expect([...new Set(solo.owner)].every((o) => o === 2 || o === -1)).toBe(true);
+    expect(solo.owner.filter((o) => o === 2).length).toBeGreaterThan(SR / 4);
+    // Same samples as that layer's continuous (studio) picture.
+    const r = new FrameRenderer(layers.map((l, i) => ({ ...l, visible: i === 2 })), { sampleRate: SR, fps: 50, bpm: 128 });
+    let at = 0;
+    for (let f = 0; at < solo.x.length; f++) {
+      const fr = r.renderFrame(f);
+      for (let i = 0; i < fr.frames && at < solo.x.length; i++, at++) {
+        if (solo.owner[at] !== 2) continue;
+        expect(solo.x[at]).toBe(fr.xyz[2]![i * 3]);
+        expect(solo.y[at]).toBe(fr.xyz[2]![i * 3 + 1]);
+      }
+    }
+    expect(() => renderScopeSignal(layers, { sampleRate: SR, bpm: 128, seconds: 0.1, solo: 9 })).toThrow(RangeError);
+  });
 });
