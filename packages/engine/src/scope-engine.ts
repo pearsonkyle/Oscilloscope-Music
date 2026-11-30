@@ -73,7 +73,14 @@ export class ScopeEngine {
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, -1, 1);
   private readonly pipeline: RenderPipeline;
   
-  private readonly scale: number;
+  private scale: number;
+  private cssWidth = 1;
+  private cssHeight = 1;
+  private pixelRatio = 1;
+  private pixelRatioCap = 2;
+  private bloomOn = true;
+  private readonly composite: Node<'vec4'>;
+  private readonly withBloom: Node<'vec4'>;
   private width = 1;
   private height = 1;
 
@@ -88,7 +95,9 @@ export class ScopeEngine {
     for (const slot of this.layers) sum = sum.add(slot.outTex as unknown as Node<'vec4'>);
     const composite = vec4(sum.rgb, float(1));
     const glow = bloom(composite, 0.6, 0.4, 0.05);
-    this.pipeline = new RenderPipeline(renderer, composite.add(glow as unknown as Node<'vec4'>));
+    this.composite = composite;
+    this.withBloom = composite.add(glow as unknown as Node<'vec4'>);
+    this.pipeline = new RenderPipeline(renderer, this.withBloom);
   }
 
   static async create(canvas: HTMLCanvasElement, options: EngineOptions = {}): Promise<ScopeEngine> {
@@ -164,7 +173,31 @@ export class ScopeEngine {
     this.layers[index]?.segments.push(frames, n);
   }
 
-  resize(cssWidth: number, cssHeight: number, pixelRatio = globalThis.devicePixelRatio ?? 1): void {
+  /**
+   * Apply a quality tier: device-pixel-ratio cap, persistence buffer scale and bloom.
+   * Cheap to call; only resizes targets / swaps the composite when something changed.
+   */
+  setQuality(q: { pixelRatioCap: number; bufferScale: number; bloom: boolean }): void {
+    const changedSize = q.pixelRatioCap !== this.pixelRatioCap || q.bufferScale !== this.scale;
+    this.pixelRatioCap = Math.min(4, Math.max(0.5, q.pixelRatioCap));
+    this.scale = Math.min(1, Math.max(0.25, q.bufferScale));
+    if (q.bloom !== this.bloomOn) {
+      this.bloomOn = q.bloom;
+      this.pipeline.outputNode = q.bloom ? this.withBloom : this.composite;
+      this.pipeline.needsUpdate = true;
+    }
+    if (changedSize) this.resize(this.cssWidth, this.cssHeight, this.pixelRatio);
+  }
+
+  get quality(): { pixelRatio: number; bufferScale: number; bloom: boolean } {
+    return { pixelRatio: Math.min(this.pixelRatio, this.pixelRatioCap), bufferScale: this.scale, bloom: this.bloomOn };
+  }
+
+  resize(cssWidth: number, cssHeight: number, devicePixelRatio = globalThis.devicePixelRatio ?? 1): void {
+    this.cssWidth = cssWidth;
+    this.cssHeight = cssHeight;
+    this.pixelRatio = devicePixelRatio;
+    const pixelRatio = Math.min(devicePixelRatio, this.pixelRatioCap);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(cssWidth, cssHeight, false);
     this.width = Math.max(1, Math.round(cssWidth * pixelRatio * this.scale));
@@ -180,8 +213,8 @@ export class ScopeEngine {
   /** Draw one frame. Returns the number of segments drawn across layers. */
   render(dtSec: number): number {
     const r = this.renderer;
-    // Beam width scales with resolution so the look is resolution independent.
-    const sigma = 1.2 / Math.min(this.width, this.height) / this.scale;
+    // ~0.6 buffer pixels: the narrowest beam the persistence buffer can hold without aliasing.
+    const sigma = 1.2 / Math.min(this.width, this.height);
     let drawn = 0;
     for (const slot of this.layers) {
       const [prev, curr] = slot.targets;

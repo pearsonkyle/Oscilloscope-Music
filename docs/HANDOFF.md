@@ -79,3 +79,12 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - To turn it on: repo **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `gh-pages` / `(root)` → Save**. The site is then https://pearsonkyle.github.io/Oscilloscope-Music/.
 - **Not verified from the sandbox:** the live github.io site. The sandbox can't reach `*.github.io` or the Pages settings API. Once it's up, run `E2E_TARGET=remote E2E_BASE_URL=https://pearsonkyle.github.io/Oscilloscope-Music/ PW_CHANNEL=chrome pnpm exec playwright test`.
 - To pair the hosted site with a local MCP server, run the server with `--allow-origin https://pearsonkyle.github.io` (already in `.mcp.json`). Chrome may ask to allow the page to reach local network devices.
+
+## Update 2026-11-30 (v0.2.0): desktop and mobile
+- PR #1 (Phase 0) is merged into main.
+- Quality tiers + fps governor (ADR 0010). The HUD's third line shows `quality: <tier> (auto|locked)`.
+  Add `?quality=high` to the URL to force full quality on a fast machine, or `?quality=low` to
+  test the phone path on desktop.
+- Phone layout under 900 px, tested at 390×844 with touch in `tests/e2e/mobile.spec.ts`.
+- Still to check on real hardware: a mid-range Android phone and an iPhone (Safari WebGPU or
+  WebGL2), starting tier and where the governor settles, and audio start on iOS (needs a tap).

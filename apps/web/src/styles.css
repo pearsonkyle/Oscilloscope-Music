@@ -35,14 +35,15 @@ input[type='text'], input[type='password'], input[type='number'], select, textar
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .dim { color: var(--text-dim); }
 
-.app { display: grid; grid-template-rows: 40px 1fr; height: 100%; }
+.app { display: grid; grid-template-rows: 40px 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
 .sitebar { display: flex; align-items: center; gap: 4px; padding: 0 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); }
 .sitebar .brand { font-weight: 700; letter-spacing: 0.12em; color: var(--phosphor); margin-right: 16px; }
-.sitebar nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
+.sitebar nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; }
 .sitebar nav button { background: none; border: none; color: var(--text-dim); padding: 6px 10px; }
 .sitebar nav button[aria-current='page'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--phosphor); }
 .main { display: flex; min-height: 0; }
 .page { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.transport, .panel, .lanes, .center-page { min-width: 0; }
 
 .layers-page { display: grid; grid-template-columns: 220px 1fr 260px; grid-template-rows: 1fr auto; flex: 1; min-height: 0; }
 .panel { background: var(--bg-1); border-right: 1px solid var(--line); padding: 12px; overflow: auto; }
@@ -51,7 +52,7 @@ input[type='text'], input[type='password'], input[type='number'], select, textar
 .layer-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; margin-bottom: 4px; }
 .layer-item[aria-pressed='true'] { border-color: var(--phosphor); }
 .glyph { width: 16px; text-align: center; }
-.viewport { position: relative; min-height: 0; background: var(--bg-0); overflow: hidden; }
+.viewport { position: relative; min-height: 0; background: var(--bg-0); overflow: hidden; touch-action: pan-y; }
 .viewport canvas { width: 100%; height: 100%; display: block; }
 .graticule { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hud { position: absolute; top: 8px; left: 8px; font: 12px var(--font-mono); color: var(--phosphor); background: rgba(5, 7, 10, 0.7); padding: 4px 8px; border-radius: 4px; white-space: pre; }
@@ -86,11 +87,50 @@ input[type='text'], input[type='password'], input[type='number'], select, textar
 progress { width: 100%; accent-color: var(--phosphor); }
 pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; font: 12px var(--font-mono); max-height: 200px; overflow: auto; }
 
+/* ---------- Phones and narrow tablets ---------- */
 @media (max-width: 900px) {
-  .layers-page { grid-template-columns: 1fr; grid-template-rows: auto 50vh auto auto auto; }
+  html, body, #root { height: auto; min-height: 100%; }
+  .app { grid-template-rows: auto 1fr; height: auto; min-height: 100dvh; }
+  .sitebar { position: sticky; top: 0; z-index: 20; padding: 0 8px; gap: 2px; min-height: 48px; }
+  .sitebar .brand { margin-right: 6px; font-size: 13px; }
+  .sitebar nav { scrollbar-width: none; }
+  .sitebar nav::-webkit-scrollbar { display: none; }
+  .assistant-toggle .label { display: none; }
+  .main { display: block; }
+  .page { display: block; }
+  /* Scope first, then the layer list as a row of chips, then inspector and transport. */
+  .layers-page { display: flex; flex-direction: column; }
+  .layers-page .viewport { order: 0; width: 100%; aspect-ratio: 1 / 1; max-height: 70dvh; flex: none; }
+  .layers-page .panel:not(.right) { order: 1; display: flex; gap: 6px; overflow-x: auto; padding: 8px; align-items: center; }
+  .layers-page .panel:not(.right) h2, .layers-page .panel:not(.right) p { display: none; }
+  .layers-page .layer-item { width: auto; flex: none; margin: 0; }
+  .layers-page .panel:not(.right) > button:last-of-type { flex: none; }
+  .layers-page .transport { order: 2; position: sticky; bottom: 0; z-index: 5; }
+  .layers-page .panel.right { order: 3; }
+  .layers-page .lanes { order: 4; }
   .panel { border-right: none; border-bottom: 1px solid var(--line); }
-  .assistant { position: fixed; inset: 40px 0 0 auto; width: min(360px, 100vw); z-index: 10; }
+  .panel.right { border-left: none; }
+  .transport { gap: 8px; }
+  .transport .dim { display: none; }
+  .assistant { position: fixed; inset: 48px 0 0 0; width: 100vw; z-index: 30; }
+  .center-page { padding: 16px; }
+  .hud { font-size: 10px; }
 }
+
+/* ---------- Touch: 44 px targets (WCAG 2.5.5), bigger slider thumbs ---------- */
+@media (pointer: coarse) {
+  button, select, input[type='text'], input[type='password'], input[type='number'] { min-height: 44px; }
+  button { padding: 8px 12px; }
+  .sitebar nav button { min-width: 44px; }
+  input[type='checkbox'] { width: 24px; height: 24px; }
+  input[type='color'] { width: 56px; height: 44px; }
+  .field { grid-template-columns: 100px 1fr; min-height: 44px; }
+  .field input[type='range'] { height: 44px; }
+  .field input[type='range']::-webkit-slider-thumb { width: 28px; height: 28px; }
+  .field input[type='range']::-moz-range-thumb { width: 28px; height: 28px; }
+  .transport label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
