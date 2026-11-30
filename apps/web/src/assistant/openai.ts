@@ -7,8 +7,17 @@ export interface ChatToolCall {
   function: { name: string; arguments: string };
 }
 
+export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
+/** What a tool hands back: JSON text, and optionally a picture for the model to look at. */
+export interface ToolReply {
+  readonly text: string;
+  readonly image?: { readonly mime: string; readonly base64: string };
+}
+
 export type ChatMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string | ContentPart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: ChatToolCall[] }
   | { role: 'tool'; content: string; tool_call_id: string };
 
@@ -18,8 +27,8 @@ export interface TurnOptions {
   apiKey: string | null;
   messages: ChatMessage[];
   tools: readonly JsonToolSchema[];
-  /** Run a tool; returns JSON text for the model. Must not throw. */
-  runTool: (name: string, args: unknown) => string;
+  /** Run a tool; returns JSON text for the model (plus an optional image). Must not throw. */
+  runTool: (name: string, args: unknown) => string | ToolReply;
   fetchFn?: typeof fetch;
   maxSteps?: number;
   signal?: AbortSignal;
@@ -63,9 +72,18 @@ export async function runOpenAiTurn(o: TurnOptions): Promise<ChatMessage[]> {
     const calls = msg.tool_calls ?? [];
     added.push({ role: 'assistant', content: msg.content ?? null, ...(calls.length ? { tool_calls: calls } : {}) });
     if (calls.length === 0) return added;
+    // Tool messages cannot carry images in the chat-completions format, so stills follow
+    // the tool results as a user message the model can see.
+    const stills: ContentPart[] = [];
     for (const c of calls) {
-      added.push({ role: 'tool', tool_call_id: c.id, content: o.runTool(c.function.name, parseArgs(c.function.arguments)) });
+      const reply = o.runTool(c.function.name, parseArgs(c.function.arguments));
+      const text = typeof reply === 'string' ? reply : reply.text;
+      added.push({ role: 'tool', tool_call_id: c.id, content: text });
+      if (typeof reply !== 'string' && reply.image) {
+        stills.push({ type: 'text', text: `Image returned by ${c.function.name}:` }, { type: 'image_url', image_url: { url: `data:${reply.image.mime};base64,${reply.image.base64}` } });
+      }
     }
+    if (stills.length > 0) added.push({ role: 'user', content: stills });
   }
   added.push({ role: 'assistant', content: '(stopped after the maximum number of tool steps)' });
   return added;

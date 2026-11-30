@@ -211,3 +211,25 @@ pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; 
 .tempo-field { max-width: 260px; margin-top: 12px; }
 .track-chip { color: var(--phosphor); border-color: var(--phosphor); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.link { background: none; border: none; color: inherit; padding: 0 4px; min-height: 0; }
+
+/* Stills returned by scope_still on a tool-call card. */
+.toolcard-still {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin-top: 6px;
+  border: 1px solid var(--line, #1a2a22);
+  border-radius: 4px;
+  background: #05070a;
+}
+
+/* Audit fixes (0.6.0): button rows breathe and wrap, the floating Ask button never covers
+   transport text, and the file picker is a full-size touch target. */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.transport { padding-right: 112px; }
+.dropzone input[type='file'] { min-height: 32px; max-width: 100%; }
+@media (max-width: 900px) {
+  .transport { padding-right: 12px; padding-bottom: 64px; }
+  .dropzone input[type='file'] { min-height: 44px; }
+}

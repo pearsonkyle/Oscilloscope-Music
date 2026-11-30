@@ -52,4 +52,35 @@ describe('runOpenAiTurn', () => {
       expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-local');
     }
   });
+
+  it('shows the model a still: the image follows the tool result as a user message', async () => {
+    const replies = [
+      { choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'scope_still', arguments: '{}' } }] } }] },
+      { choices: [{ message: { content: 'The spiral is centred.' } }] },
+    ];
+    const bodies: { messages: { role: string; content: unknown }[] }[] = [];
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)) as { messages: { role: string; content: unknown }[] });
+      return new Response(JSON.stringify(replies.shift()));
+    });
+    const out = await runOpenAiTurn({
+      endpoint: 'http://localhost:1234/v1',
+      model: 'm',
+      apiKey: null,
+      messages: [{ role: 'user', content: 'how does it look?' }],
+      tools: [{ name: 'scope_still', description: 'd', inputSchema: { type: 'object' }, mutating: false }],
+      runTool: () => ({ text: '{"summary":"still"}', image: { mime: 'image/png', base64: 'AAAA' } }),
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    const sent = bodies[1]!.messages;
+    expect(sent.at(-2)).toEqual({ role: 'tool', tool_call_id: 'c1', content: '{"summary":"still"}' });
+    expect(sent.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Image returned by scope_still:' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+      ],
+    });
+    expect(out.at(-1)).toEqual({ role: 'assistant', content: 'The spiral is centred.' });
+  });
 });

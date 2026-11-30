@@ -2,6 +2,7 @@
 import type { Picture, Sequence, Synth, Wavetable } from '@phosphor/core';
 import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, NEUTRAL_SYNTH, type SeqVoice, type SeqVoiceOut, type SeqVoiceParams } from '../synth.js';
 import { mixSample } from '../mix.js';
+import { createScopeMux, FLAG_IDLE, muxScope } from '../scope-mux.js';
 import { ringFromBuffer, ringWrite, type Ring } from '../ring.js';
 
 // Minimal AudioWorkletGlobalScope typings (not in TS DOM lib).
@@ -11,7 +12,8 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
 
-export type OutputMode = 'mix' | 'solo' | 'multiplex';
+/** scope = one multiplexed X/Y signal that is both the picture and the sound. */
+export type OutputMode = 'mix' | 'solo' | 'scope';
 
 export type OsciMessage =
   | { type: 'table'; layer: number; x: Float32Array; y: Float32Array; z: Float32Array }
@@ -23,24 +25,28 @@ export type OsciMessage =
 const MAX_LAYERS = 8;
 const BLOCK = 128;
 const MASTER = 0.7;
+const SCOPE_LEVEL = 0.8;
 
 /**
  * Plays up to 8 sequenced osci layers from one sample clock. Audible output is the mixed
- * song (default), one solo layer, or all layers multiplexed per retrace (scope-correct XY).
- * Each layer's picture (shape scaled by its envelope) goes to its SharedArrayBuffer ring for
- * the renderer. process() allocates nothing and never awaits.
+ * song (default), one solo layer, or the scope-true signal: every layer's picture multiplexed onto one X/Y
+ * pair, which is then both what you hear and what is drawn. Each layer's picture goes to its
+ * SharedArrayBuffer ring for the renderer (in scope mode only while it holds the beam; NaN =
+ * pen up). process() allocates nothing and never awaits.
  */
 class OsciSynth extends AudioWorkletProcessor {
   private readonly voices: SeqVoice[] = Array.from({ length: MAX_LAYERS }, (_, i) => createSeqVoice(sampleRate, 0x9e3779b9 ^ (i + 1)));
   private readonly params: SeqVoiceParams[] = Array.from({ length: MAX_LAYERS }, () => ({ seq: null, synth: NEUTRAL_SYNTH, baseFreq: 110, gain: 1 }));
   private readonly rings: (Ring | null)[] = new Array<Ring | null>(MAX_LAYERS).fill(null);
-  private readonly buf: SeqVoiceOut = { l: new Float32Array(BLOCK), r: new Float32Array(BLOCK), vx: new Float32Array(BLOCK), vy: new Float32Array(BLOCK), vz: new Float32Array(BLOCK) };
+  private readonly bufs: Required<SeqVoiceOut>[] = Array.from({ length: MAX_LAYERS }, () => ({ l: new Float32Array(BLOCK), r: new Float32Array(BLOCK), vx: new Float32Array(BLOCK), vy: new Float32Array(BLOCK), vz: new Float32Array(BLOCK), flag: new Uint8Array(BLOCK) }));
+  private readonly active: boolean[] = new Array<boolean>(MAX_LAYERS).fill(false);
+  private readonly owner = new Int8Array(BLOCK);
+  private readonly mux = createScopeMux();
   private readonly mixL = new Float32Array(BLOCK);
   private readonly mixR = new Float32Array(BLOCK);
   private readonly transport = { bpm: 128, sample: 0, playing: true };
   private mode: OutputMode = 'mix';
   private solo = 0;
-  private current = 0;
 
   constructor() {
     super();
@@ -74,41 +80,50 @@ class OsciSynth extends AudioWorkletProcessor {
     const out = outputs[0];
     if (!out || out.length < 2) return true;
     const frames = Math.min(out[0]!.length, BLOCK);
-    const b = this.buf;
+    const scope = this.mode === 'scope';
     this.mixL.fill(0);
     this.mixR.fill(0);
     for (let layer = 0; layer < MAX_LAYERS; layer++) {
       const v = this.voices[layer]!;
-      if (!v.osc.table) continue;
-      const wrapsBefore = v.osc.wraps;
+      const b = this.bufs[layer]!;
+      this.active[layer] = v.osc.table !== null && this.params[layer]!.gain > 0;
+      if (!v.osc.table) {
+        b.flag.fill(FLAG_IDLE);
+        continue;
+      }
       renderSeqVoice(v, this.params[layer]!, this.transport, b, 0, frames);
-      const ring = this.rings[layer];
-      if (ring) for (let i = 0; i < frames; i++) ringWrite(ring, b.vx[i]!, b.vy[i]!, b.vz[i]!);
-      const audible = this.mode === 'mix' || (this.mode === 'solo' ? layer === this.solo : layer === this.current);
-      if (audible) {
+      if (!scope && (this.mode === 'mix' || layer === this.solo)) {
         for (let i = 0; i < frames; i++) {
           this.mixL[i]! += b.l[i]!;
           this.mixR[i]! += b.r[i]!;
         }
-        if (this.mode === 'multiplex' && v.osc.wraps !== wrapsBefore) this.current = this.nextActive(layer);
       }
     }
-    if (this.mode === 'multiplex' && !this.voices[this.current]!.osc.table) this.current = this.nextActive(this.current);
-    const gain = this.mode === 'mix' ? MASTER : 1;
-    for (let i = 0; i < frames; i++) {
-      out[0]![i] = mixSample(this.mixL[i]!, gain);
-      out[1]![i] = mixSample(this.mixR[i]!, gain);
+    if (scope) muxScope(this.mux, this.bufs, this.active, frames, this.mixL, this.mixR, this.owner, 0);
+    for (let layer = 0; layer < MAX_LAYERS; layer++) {
+      const ring = this.rings[layer];
+      if (!ring || !this.voices[layer]!.osc.table) continue;
+      const b = this.bufs[layer]!;
+      for (let i = 0; i < frames; i++) {
+        if (scope && this.owner[i] !== layer) ringWrite(ring, Number.NaN, Number.NaN, 0);
+        else ringWrite(ring, b.vx[i]!, b.vy[i]!, b.vz[i]!);
+      }
+    }
+    if (scope) {
+      // The scope signal stays linear: any shaping would bend the picture.
+      for (let i = 0; i < frames; i++) {
+        out[0]![i] = this.mixL[i]! * SCOPE_LEVEL;
+        out[1]![i] = this.mixR[i]! * SCOPE_LEVEL;
+      }
+    } else {
+      const gain = this.mode === 'mix' ? MASTER : 1;
+      for (let i = 0; i < frames; i++) {
+        out[0]![i] = mixSample(this.mixL[i]!, gain);
+        out[1]![i] = mixSample(this.mixR[i]!, gain);
+      }
     }
     this.transport.sample += frames;
     return true;
-  }
-
-  private nextActive(from: number): number {
-    for (let k = 1; k <= MAX_LAYERS; k++) {
-      const i = (from + k) % MAX_LAYERS;
-      if (this.voices[i]!.osc.table) return i;
-    }
-    return from;
   }
 }
 

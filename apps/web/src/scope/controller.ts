@@ -1,6 +1,6 @@
 import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosphor/engine';
 import { initialTier } from './device';
-import type { Layer } from '@phosphor/core';
+import type { Layer, Project } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
 import { getTrack, levelsFor, trackPlayer } from '../audio/track';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
@@ -16,6 +16,8 @@ export interface ScopeStats {
   audio: boolean;
   /** An imported track is driving the picture. */
   track: boolean;
+  /** The picture is the scope-true signal (one beam). */
+  scope: boolean;
   tier: Tier;
   tierLocked: boolean;
 }
@@ -72,6 +74,25 @@ export class ScopeController {
   }
 
   private bpm = 128;
+  private signal: Project['signal'] = 'scope';
+  private solo: number | null = null;
+
+  /** scope = one beam draws the layers in turn and is the sound; studio = layered mix. */
+  setSignal(signal: Project['signal']): void {
+    this.signal = signal;
+    this.applyOutput();
+  }
+
+  /** Hear one layer on its own (null = everything). */
+  setSolo(index: number | null): void {
+    this.solo = index;
+    this.applyOutput();
+  }
+
+  private applyOutput(): void {
+    this.local.scope = this.signal === 'scope';
+    this.player.setOutput(this.solo !== null ? 'solo' : this.signal === 'scope' ? 'scope' : 'mix', this.solo ?? 0);
+  }
 
   /** Song tempo for sequenced layers (preview and live audio). */
   setBpm(bpm: number): void {
@@ -100,6 +121,7 @@ export class ScopeController {
       return;
     }
     await this.player.start();
+    this.applyOutput();
     this.player.setTransport(this.bpm, true);
     this.sinceRetable = Infinity;
   }
@@ -163,6 +185,7 @@ export class ScopeController {
       height: this.canvas.height,
       audio: this.player.running || trackPlayer.playing,
       track: track !== null,
+      scope: this.signal === 'scope' && track === null && this.solo === null,
       tier: this.governor.tier,
       tierLocked: this.tierLocked,
     });

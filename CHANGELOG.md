@@ -2,6 +2,29 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.6.0 — 2026-11-30
+
+### Added
+- **Scope-true signal (new default).** An oscilloscope has one beam, so the whole scene is now one stereo X/Y signal that draws each layer in turn, handing over each time a shape has been traced once. That signal is both the picture and the sound in live playback, the silent preview and video export. **Scope WAV** (Layers transport and Export page) writes it as a 48 kHz / 24-bit stereo file: played into a scope in XY mode it draws the same scene, in one colour. Tests prove the WAV equals what the video draws, sample for sample. `scope_set_signal` switches to **Studio mix** (the 0.5.0 behaviour: full synth mix, every layer drawn continuously, not scope-correct). ADR 0013.
+- **Stills for AI judging.** `scope_still` returns a PNG (the XY picture above the left/right waveforms that draw it) plus metrics: peak, offset, bounding box, coverage, clipping, each layer's share of the beam and refresh rate, jump share. The in-page assistant, WebMCP and the MCP server all hand the image to the model; tool-call cards show it. **Save still** downloads one.
+- **Import your own track** (Import page): MP3/WAV/FLAC/OGG/M4A up to 200 MB and 15 minutes, decoded and analysed in the browser, never uploaded and never saved in the project. Kick, bass, mid and high levels drive the layers; tempo is detected and can be applied (`project_set_tempo`). Video export uses the track as the soundtrack, with a start offset.
+- **Spiral shape** (turns, arms, petals) and the **Spiral Bloom** preset.
+- **Sound pass**: sidechain-style pump, ping-pong delay, detuned stereo width and a sine sub per layer; presets retuned to use them (studio mix).
+
+### Changed
+- "Hear" menu replaced by **Signal** (Scope-true / Studio mix) and a **Solo selected** checkbox.
+- A pen-up (NaN) sample in a layer's stream now breaks the line instead of being skipped.
+- Project schema 0.5.0 (`signal`, spiral shapes, `duck`/`delay`/`detune`/`sub`; older files load with defaults, and now open scope-true). Tool schema 0.5.0 (`scope_set_signal`, `scope_still`, `project_set_tempo`; tool results may carry an `image`). Bridge protocol 0.2.0 (optional `image` on results).
+
+### Fixed (UI audit, all pages at 1280×720 and 390×844)
+- Deep links to other pages no longer start and tear down the scope renderer first.
+- On phones the current page tab is scrolled into view.
+- Transport text no longer hides behind the Ask button; button rows wrap with spacing; the stem file picker is a full-size touch target.
+
+### Known limits
+- Scope-true sound is the drawing signal, so it is buzzier and thinner than the studio mix, and filters, pump, delay, width and sub are only heard where they are drawn (warp). Scenes with several low notes redraw about 20 times a second and flicker, as they would on a real scope.
+- With an imported track the soundtrack is the track, which does not draw the picture.
+
 ## 0.5.0 — 2026-11-30
 
 ### Changed

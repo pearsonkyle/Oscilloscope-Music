@@ -164,3 +164,15 @@ test.describe('desktop', () => {
     expect(Math.round(b4.x)).toBe(Math.round(b3.x));
   });
 });
+
+test.describe('phone navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the current page tab is scrolled into view', async ({ page }) => {
+    await open(page, 'export');
+    const tab = page.locator('.sitebar nav [aria-current="page"]');
+    await expect(tab).toHaveText('Export');
+    await expect.poll(async () => (await tab.boundingBox())!.x + (await tab.boundingBox())!.width).toBeLessThanOrEqual(390);
+    expect((await tab.boundingBox())!.x).toBeGreaterThanOrEqual(0);
+  });
+});

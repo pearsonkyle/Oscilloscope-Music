@@ -54,4 +54,21 @@ describe('MCP stdio round-trip (headless project)', () => {
     const r = await client.callTool({ name: 'bridge_status', arguments: {} });
     expect(text(r)).toMatch(/headless/);
   });
+  it('scope_still returns a PNG image an agent can look at, plus metrics', async () => {
+    await client.callTool({ name: 'preset_load', arguments: { presetId: 'spiral_bloom' } });
+    const r = await client.callTool({ name: 'scope_still', arguments: { atSec: '1.875', windowMs: 100 } });
+    expect(r.isError).toBeFalsy();
+    const parts = r.content as { type: string; data?: string; mimeType?: string }[];
+    const img = parts.find((p) => p.type === 'image')!;
+    expect(img.mimeType).toBe('image/png');
+    expect(Buffer.from(img.data!, 'base64').subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect(text(r)).toMatch(/"refreshHz"/);
+    const sc = r.structuredContent as { result: { metrics: { peak: number; layerShare: number[] } } };
+    expect(sc.result.metrics.peak).toBeGreaterThan(0.3);
+    expect(sc.result.metrics.layerShare.filter((s) => s > 0).length).toBeGreaterThanOrEqual(3);
+  });
+  it('scope_set_signal switches the project output', async () => {
+    const r = await client.callTool({ name: 'scope_set_signal', arguments: { mode: 'studio' } });
+    expect(text(r)).toMatch(/Studio mix/);
+  });
 });

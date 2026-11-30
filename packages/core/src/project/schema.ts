@@ -164,6 +164,8 @@ export const DEFAULT_VIDEO: VideoSettings = {
 
 export const defaultVideo = (): VideoSettings => ({ ...DEFAULT_VIDEO, overlays: { ...DEFAULT_VIDEO.overlays } });
 
+export const SignalMode = z.enum(['scope', 'studio']);
+
 export const ProjectSchema = z.object({
   schemaVersion: z.string(),
   name: z.string().min(1).max(128),
@@ -174,6 +176,12 @@ export const ProjectSchema = z.object({
   stems: z.array(StemSchema).max(16),
   /** Added in 0.2.0; older files load with the defaults. */
   video: VideoSettingsSchema.default(() => defaultVideo()),
+  /**
+   * Added in 0.5.0. scope = one X/Y signal draws every layer in turn and is also the sound,
+   * so an exported WAV draws the same scene on a real oscilloscope. studio = each layer is
+   * drawn continuously and the sound is the full synth mix (not scope-correct).
+   */
+  signal: SignalMode.default('scope'),
 });
 
 export type Layer = z.infer<typeof LayerSchema>;
@@ -196,6 +204,7 @@ export const createProject = (name: string, bpm = 128): Project => ({
   layers: [],
   stems: [],
   video: defaultVideo(),
+  signal: 'scope',
 });
 
 export const defaultShape = (type: Layer['type']): Shape =>

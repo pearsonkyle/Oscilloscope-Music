@@ -15,7 +15,7 @@ import { StemLanes } from '../components/StemLanes';
 import { glyphFor } from '../components/glyphs';
 import { PresetBar } from '../components/PresetBar';
 import { SynthPanel } from '../components/SynthPanel';
-import { download, layerToWav, layersToMultichannel } from '../export/wav-export';
+import { download, fileStem, layerToWav, scopeStillPng, scopeWav } from '../export/wav-export';
 import { removeTrack, useTrack } from '../audio/track';
 
 function LayerList() {
@@ -134,7 +134,8 @@ function Transport() {
   const canRedo = useStore((s) => s.canRedo);
   const layers = useStore((s) => s.project.layers);
   const selected = useStore((s) => s.selectedLayerId);
-  const [output, setOutput] = useState<'mix' | 'solo' | 'multiplex'>('mix');
+  const signal = useStore((s) => s.project.signal);
+  const [solo, setSolo] = useState(false);
   const track = useTrack((s) => s.info);
   const trackPlaying = useTrack((s) => s.playing);
   // The track stops itself at its end; keep the button in step.
@@ -154,7 +155,7 @@ function Transport() {
     }
   };
   const soloIndex = Math.max(0, layers.findIndex((l) => l.id === selected));
-  useEffect(() => getScope()?.player.setOutput(output, soloIndex), [output, soloIndex, audio]);
+  useEffect(() => getScope()?.setSolo(solo ? soloIndex : null), [solo, soloIndex, audio]);
   return (
     <div className="transport">
       <button className="primary" onClick={toggle} aria-pressed={audio} data-testid="audio-toggle">
@@ -168,13 +169,15 @@ function Transport() {
           </button>
         </span>
       )}
-      <label hidden={track !== null}>
-        Hear{' '}
-        <select value={output} onChange={(e) => setOutput(e.target.value as 'mix' | 'solo' | 'multiplex')} aria-label="Audio output">
-          <option value="mix">the song (all layers)</option>
-          <option value="solo">selected layer only</option>
-          <option value="multiplex">multiplexed XY (for a real scope)</option>
+      <label hidden={track !== null} title="Scope-true: one X/Y signal draws every layer and is also the sound, so the WAV draws this scene on a real oscilloscope. Studio: fuller sound and steadier picture, but not scope-correct.">
+        Signal{' '}
+        <select value={signal} onChange={(e) => callTool('scope_set_signal', { mode: e.target.value }, 'ui')} aria-label="Signal" data-testid="signal-select">
+          <option value="scope">Scope-true (sound = picture)</option>
+          <option value="studio">Studio mix</option>
         </select>
+      </label>
+      <label hidden={track !== null} className="check">
+        <input type="checkbox" checked={solo} onChange={(e) => setSolo(e.target.checked)} /> Solo selected
       </label>
       <button onClick={() => bus.undo()} disabled={!canUndo} data-testid="undo">
         Undo
@@ -182,14 +185,11 @@ function Transport() {
       <button onClick={() => bus.redo()} disabled={!canRedo}>
         Redo
       </button>
-      <button
-        onClick={() => {
-          const { wav, manifest } = layersToMultichannel(layers);
-          download(wav, 'phosphor-multichannel.wav');
-          download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
-        }}
-      >
-        Export multichannel WAV + layers.json
+      <button onClick={() => download(scopeWav(useStore.getState().project, 15), `${fileStem(useStore.getState().project.name)}-scope.wav`)} disabled={layers.length === 0} title="15 s stereo WAV: left = X, right = Y. It draws this scene on a real oscilloscope." data-testid="scope-wav">
+        Scope WAV
+      </button>
+      <button onClick={() => download(scopeStillPng(useStore.getState().project), `${fileStem(useStore.getState().project.name)}-still.png`)} disabled={layers.length === 0} title="PNG of the picture and the waveforms that draw it" data-testid="save-still">
+        Save still
       </button>
       {!globalThis.crossOriginIsolated && <span className="warn">Not cross-origin isolated: live audio is disabled.</span>}
       {err && <span className="error">{err}</span>}

@@ -139,6 +139,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
+      '@phosphor/audio':
+        specifier: workspace:*
+        version: link:../audio
       '@phosphor/core':
         specifier: workspace:*
         version: link:../core

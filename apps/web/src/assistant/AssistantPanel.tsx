@@ -4,7 +4,7 @@ import { callTool, pageRegistry, useStore } from '../state/store';
 import { bridge } from '../bridge/client';
 import { getKey, loadSettings, saveSettings, setKey } from './keys';
 import { renderMarkdown } from './markdown';
-import { runOpenAiTurn, type ChatMessage } from './openai';
+import { runOpenAiTurn, type ChatMessage, type ToolReply } from './openai';
 import { ToolCallCard } from './ToolCallCard';
 
 const SYSTEM = `You are the PHOSPHOR studio assistant. You change the user's project only through the provided tools; every change is undoable. Keep replies short.`;
@@ -70,10 +70,11 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
 
   useEffect(() => setError(null), [page]);
 
-  const runTool = (name: string, args: unknown): string => {
+  const runTool = (name: string, args: unknown): string | ToolReply => {
     try {
       const out = callTool(name, args, 'assistant', scope);
-      return JSON.stringify({ summary: out.summary, result: out.result });
+      const text = JSON.stringify({ summary: out.summary, result: out.result });
+      return out.image ? { text, image: out.image } : text;
     } catch (err) {
       return JSON.stringify(err instanceof ToolError ? err.toJSON() : { error: String(err) });
     }
@@ -153,7 +154,7 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
       <BridgeBox />
       <div className="messages" data-testid="assistant-messages">
         {messages.map((m, i) =>
-          m.role === 'tool' ? null : (
+          m.role === 'tool' || typeof m.content !== 'string' ? null : (
             <div key={i} className={`msg ${m.role}`}>
               {m.role === 'user' ? '› ' : ''}
               {m.content && <div className="md" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }} />}

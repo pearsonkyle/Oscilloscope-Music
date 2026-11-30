@@ -8,3 +8,4 @@ export * from './bridge/protocol.js';
 export * from './video/index.js';
 export * from './music/index.js';
 export * from './presets/index.js';
+export * from './scope/index.js';

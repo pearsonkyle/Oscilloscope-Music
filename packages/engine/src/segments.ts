@@ -20,14 +20,20 @@ export class SegmentBuffer {
     this.count = 0;
   }
 
-  /** Append frames (x,y,z interleaved). */
+  /**
+   * Append frames (x,y,z interleaved). A non-finite frame lifts the pen: no segment is drawn
+   * across it (scope-true layers only own the beam part of the time).
+   */
   push(frames: Float32Array, n: number): void {
     const start = Math.max(0, n - this.capacity - 1);
     for (let i = start; i < n; i++) {
       const x = frames[i * 3]!;
       const y = frames[i * 3 + 1]!;
       const z = frames[i * 3 + 2]!;
-      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        this.lastX = Number.NaN;
+        continue;
+      }
       if (Number.isFinite(this.lastX)) this.add(this.lastX, this.lastY, x, y, Math.min(this.lastZ, z));
       this.lastX = x;
       this.lastY = y;

@@ -7,6 +7,8 @@ import { drawBackground, drawGraticule, drawLegend, drawNoteRoll, drawTrackLanes
 const MAX_LAYERS = 4;
 const BANDS = 32;
 const HISTORY = 2048;
+/** Level of the scope signal in a video soundtrack: quieter is the same picture, drawn smaller. */
+const SCOPE_VIDEO_LEVEL = 0.7;
 
 export interface ComposerOptions {
   /** Override the short side (the preview renders small). Defaults to settings.resolution. */
@@ -78,7 +80,7 @@ export class VideoComposer {
     const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
     const start = Math.round(useTrack.getState().exportStartSec * this.sampleRate);
     const follow = track ? { left: track.left, right: track.right, startSample: start, levelsAt: (sec: number) => levelsFor(track, this.layers, sec) } : undefined;
-    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow });
+    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow, scope: this.project.signal === 'scope', scopeGain: SCOPE_VIDEO_LEVEL });
   }
 
   /** True once every frame has been drawn (the preview rewinds then). */

@@ -1,11 +1,24 @@
 import { z } from 'zod';
 import type { CommandBus } from '../commands/bus.js';
+import type { Layer } from '../project/schema.js';
+import type { ScopeSignalData } from '../scope/still.js';
 
 /** Tool schema version (semver). Breaking changes to any tool's input bump MAJOR. */
 export const TOOL_SCHEMA_VERSION = '0.5.0';
 
+/** Host capability: render the scope-true signal (the audio engine lives outside core). */
+export type ScopeRender = (layers: readonly Layer[], o: { sampleRate: number; bpm: number; seconds: number; startSec: number }) => ScopeSignalData;
+
 export interface ToolContext {
   readonly bus: CommandBus;
+  readonly renderScope?: ScopeRender;
+}
+
+export interface ToolImage {
+  readonly mime: 'image/png';
+  readonly base64: string;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface ToolOutput {
@@ -13,6 +26,8 @@ export interface ToolOutput {
   readonly summary: string;
   /** History id when the call mutated state (used for Undo on tool-call cards). */
   readonly historyId?: number;
+  /** A picture for the model and the tool-call card (stills). */
+  readonly image?: ToolImage;
 }
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {

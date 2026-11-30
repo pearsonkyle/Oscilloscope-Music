@@ -4,6 +4,7 @@ Factory presets live in `packages/core/src/presets/index.ts` so every surface (U
 
 | id | Style | BPM | Visuals |
 |---|---|---|---|
+| `spiral_bloom` | melodic | 124 | twin spiral in the centre, petal spiral lead above, coil hats below, kick ring |
 | `dune_runner` | trance | 138 | 16th-note stab lead, offbeat bass on a pyramid, star hats |
 | `night_hunter` | acid techno | 134 | 303-style acid line with slides and accents, icosphere stab, torus hats |
 | `mushroom_garden` | psytrance | 145 | rolling bass on a spinning mushroom, gliding acid lead, a big pulsing mushroom |
@@ -18,4 +19,8 @@ Space-separated 16th-note steps: `A2` a note, `.` a rest, `>` accent, `~` slide 
 
 ## Synth parameters
 
-`cutoff`, `resonance`, `envMod`, `attack`, `decay`, `sustain`, `release`, `accent`, `glide`, `drive`, `pitchDrop` (kick sweep in semitones), `pitchDecay`, `noise` (hats/claps; fuzzes the beam), `level`. See `SynthSchema` in `packages/core/src/project/schema.ts`.
+`cutoff`, `resonance`, `envMod`, `attack`, `decay`, `sustain`, `release`, `accent`, `glide`, `drive`, `pitchDrop` (kick sweep in semitones), `pitchDecay`, `noise` (hats/claps; fuzzes the beam), `level`, and four sound-only effects heard in Studio mix: `duck` (pump on the beat), `delay` (ping-pong, dotted 8th), `detune` (stereo width), `sub` (sine an octave down). See `SynthSchema` in `packages/core/src/project/schema.ts`.
+
+## Scope-true
+
+Projects default to the scope-true signal: the layers are drawn in turn by one X/Y signal that is also the sound. Presets are composed so every layer is redrawn at least 20 times a second (a unit test checks this). Low notes take longer to trace, so keep low voices few.

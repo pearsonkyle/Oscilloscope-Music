@@ -79,7 +79,14 @@ export interface SeqVoiceOut {
   vx: Float32Array;
   vy: Float32Array;
   vz: Float32Array;
+  /** Optional per-sample flags for the scope multiplexer: FLAG_WRAP | FLAG_IDLE. */
+  flag?: Uint8Array;
 }
+
+/** The oscillator finished one trace of the shape on this sample. */
+export const FLAG_WRAP = 1;
+/** The layer has nothing to draw on this sample (hidden, or shrunk to a point). */
+export const FLAG_IDLE = 2;
 
 
 /** Same values as core's DEFAULT_SYNTH (a test keeps them equal): an open, sustained drone. */
@@ -188,6 +195,7 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const dtime = Math.min(dlen - 1, Math.round(sps * 3)); // dotted 8th
   const up = Math.pow(2, (s.detune * 18) / 1200);
   const TWO_PI = 2 * Math.PI;
+  const flags = out.flag;
   if (!sequenced) {
     v.target = p.baseFreq;
     if (v.stage === 0 || v.stage === 3) v.stage = 1;
@@ -252,9 +260,11 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
       if (v.ph3 >= 1) v.ph3 -= 1;
     }
     osc.phase += hz / sr;
+    let wrapped = 0;
     if (osc.phase >= 1) {
       osc.phase -= 1;
       osc.wraps++;
+      wrapped = FLAG_WRAP;
     }
     const cx = x;
     const cy = y;
@@ -340,5 +350,6 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
     out.vx[o] = px > 1 ? 1 : px < -1 ? -1 : px;
     out.vy[o] = py > 1 ? 1 : py < -1 ? -1 : py;
     out.vz[o] = z;
+    if (flags) flags[o] = wrapped | (vis < 0.02 || p.gain === 0 ? FLAG_IDLE : 0);
   }
 }

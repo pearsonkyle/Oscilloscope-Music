@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Version of the tab <-> local MCP bridge wire protocol (semver). */
-export const BRIDGE_PROTOCOL = '0.1.0';
+export const BRIDGE_PROTOCOL = '0.2.0';
 export const DEFAULT_BRIDGE_PORT = 8787;
 
 /** Pairing tokens: 3 groups of 4 from an unambiguous alphabet, e.g. "K7QH-M2XP-9RTA". */
@@ -23,7 +23,14 @@ export const TabMessage = z.discriminatedUnion('type', [
     type: z.literal('result'),
     id: z.number().int(),
     ok: z.boolean(),
-    output: z.object({ result: z.unknown(), summary: z.string(), historyId: z.number().optional() }).optional(),
+    output: z
+      .object({
+        result: z.unknown(),
+        summary: z.string(),
+        historyId: z.number().optional(),
+        image: z.object({ mime: z.literal('image/png'), base64: z.string().max(4_000_000), width: z.number().int(), height: z.number().int() }).optional(),
+      })
+      .optional(),
     error: z.record(z.string(), z.unknown()).optional(),
   }),
 ]);

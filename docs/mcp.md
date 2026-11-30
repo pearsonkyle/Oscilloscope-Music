@@ -2,7 +2,7 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.4.0)
+## Tools (schema v0.5.0)
 
 | Tool | Args | Undoable |
 |---|---|---|
@@ -11,11 +11,16 @@ Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls 
 | `layer_update` | `layerId`, `patch{color,intensity,persistence,glow,freqHz,freqLock,visible,name,shape,seq,synth(partial),picture(partial)}` | ✓ |
 | `preset_list` | – | – |
 | `preset_load` | `presetId` (see `preset_list`) | ✓ |
+| `project_set_tempo` | `bpm`, `name?` | ✓ |
+| `scope_set_signal` | `mode`: `scope` (one X/Y signal draws every layer and is the sound; the WAV draws the scene on a real scope) \| `studio` (full mix, layered picture) | ✓ |
+| `scope_still` | `atSec?` (0.5), `windowMs?` (100), `size?` (384), `color?` (`layers`\|`mono`). Returns a PNG image (XY picture above the L/R waveforms) and metrics | – |
 | `video_set` | any of `format` (`portrait_9x16`\|`feed_4x5`\|`square_1x1`\|`landscape_16x9`), `resolution` (720\|1080), `fps` (30\|60), `durationSec`, `title`, `artist`, `overlays{title,legend,noteRoll,spectrum,progress}` | ✓ |
 | `bridge_status` | – | – |
 | `bridge_pair` | `token` | – |
 
 Rendering the video is a button on the Export page (it encodes in the browser); agents set it up with `video_set`.
+
+`scope_still` is how an agent looks at its work: change a layer, take a still, read `metrics` (`peak`, `dcX/dcY`, `bbox`, `coverage`, `clipped`, `layerShare`, `refreshHz`, `jumpShare`, `idle`) and the image, adjust. It works headless and in a paired tab.
 
 Errors are JSON with `error`, `received`, `expected` and `example` (a call that works).
 

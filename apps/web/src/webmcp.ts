@@ -1,11 +1,13 @@
 import { ToolError } from '@phosphor/core';
 import { callTool, pageRegistry, type PageId } from './state/store';
 
+type ModelContextPart = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+
 interface ModelContextTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  execute: (args: unknown) => Promise<{ content: { type: 'text'; text: string }[] }>;
+  execute: (args: unknown) => Promise<{ content: ModelContextPart[] }>;
 }
 interface ModelContext {
   provideContext?: (ctx: { tools: ModelContextTool[] }) => void;
@@ -32,7 +34,12 @@ export function registerWebMcp(page: PageId): boolean {
     execute: async (args) => {
       try {
         const out = callTool(s.name, args, 'webmcp', scope);
-        return { content: [{ type: 'text', text: `${out.summary}\n${JSON.stringify(out.result)}` }] };
+        return {
+          content: [
+            { type: 'text', text: `${out.summary}\n${JSON.stringify(out.result)}` },
+            ...(out.image ? [{ type: 'image' as const, data: out.image.base64, mimeType: out.image.mime }] : []),
+          ],
+        };
       } catch (err) {
         return { content: [{ type: 'text', text: JSON.stringify(err instanceof ToolError ? err.toJSON() : { error: String(err) }) }] };
       }

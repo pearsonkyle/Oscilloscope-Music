@@ -3,7 +3,7 @@ import { VIDEO_FORMATS, VIDEO_FORMAT_IDS, formatSize, type Overlays, type VideoF
 import { bus, callTool, useStore } from '../state/store';
 import { VideoComposer } from '../video/composer';
 import { exportVideo, type ExportProgress, type ExportResult } from '../video/encode';
-import { download, layersToMultichannel } from '../export/wav-export';
+import { download, fileStem, layersToMultichannel, scopeStillPng, scopeWav } from '../export/wav-export';
 import { useTrack } from '../audio/track';
 
 const setVideo = (patch: Partial<Omit<VideoSettings, 'overlays'>> & { overlays?: Partial<Overlays> }) => callTool('video_set', patch, 'ui');
@@ -269,16 +269,35 @@ export function ExportPage() {
             {err}
           </p>
         )}
-        <Section title="Audio only">
-          <button
-            onClick={() => {
-              const { wav, manifest } = layersToMultichannel(project.layers);
-              download(wav, 'phosphor-multichannel.wav');
-              download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
-            }}
-          >
-            Multichannel XY WAV + layers.json
-          </button>
+        <Section title="Scope signal">
+          <p className="dim small" data-testid="scope-note">
+            {track
+              ? 'With an imported track the soundtrack is your track, which does not draw the picture. Remove the track to export a scope-true signal.'
+              : project.signal === 'scope'
+                ? 'Scope-true is on: the video soundtrack and this WAV are the one stereo signal (left = X, right = Y) that draws the scene. Played into an oscilloscope in XY mode it shows the same picture, in one colour.'
+                : 'Studio mix is on: the video uses the full synth mix, which does not draw the picture. The WAV below is still the scope-true signal.'}
+          </p>
+          <div className="row">
+            <button
+              onClick={() => download(scopeWav(project, settings.durationSec), `${fileStem(project.name)}-scope.wav`)}
+              disabled={project.layers.length === 0}
+              data-testid="export-scope-wav"
+            >
+              Scope WAV ({settings.durationSec} s, stereo XY)
+            </button>
+            <button onClick={() => download(scopeStillPng(project), `${fileStem(project.name)}-still.png`)} disabled={project.layers.length === 0} data-testid="export-still">
+              Still (PNG)
+            </button>
+            <button
+              onClick={() => {
+                const { wav, manifest } = layersToMultichannel(project.layers);
+                download(wav, 'phosphor-multichannel.wav');
+                download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
+              }}
+            >
+              Multichannel XY WAV + layers.json
+            </button>
+          </div>
         </Section>
       </div>
       <Preview settings={settings} paused={busy} />
