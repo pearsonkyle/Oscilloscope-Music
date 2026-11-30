@@ -27,6 +27,8 @@ export function ScopeViewport() {
         if (new URLSearchParams(location.search).has('debug')) (globalThis as unknown as { __phosphorScope?: ScopeController }).__phosphorScope = c;
         c.setLayers(useStore.getState().project.layers);
         c.onStats = (s) => {
+          const g = globalThis as unknown as { __phosphorFrames?: number };
+          g.__phosphorFrames = (g.__phosphorFrames ?? 0) + 1;
           const now = performance.now();
           if (now - lastUi > 250) {
             lastUi = now;
@@ -38,9 +40,15 @@ export function ScopeViewport() {
       .catch((e: unknown) => setError(String(e)));
     const ro = new ResizeObserver(() => ctrl?.resize());
     ro.observe(el);
+    // Stop rendering while the scope is scrolled off-screen (mobile stacks panels).
+    const io = new IntersectionObserver(([e]) => {
+      if (ctrl) ctrl.paused = !e?.isIntersecting;
+    });
+    io.observe(el);
     return () => {
       disposed = true;
       ro.disconnect();
+      io.disconnect();
       ctrl?.dispose();
       shared = null;
     };
@@ -64,7 +72,7 @@ export function ScopeViewport() {
         {error
           ? `renderer error: ${error}`
           : stats
-            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.audio ? 'audio: live' : 'audio: preview'}`
+            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.audio ? 'audio: live' : 'audio: preview'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
             : 'starting renderer…'}
       </div>
     </div>

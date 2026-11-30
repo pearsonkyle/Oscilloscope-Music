@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react';
 import { PAGES, setPage, useStore, type PageId } from './state/store';
 import { LayersPage } from './pages/LayersPage';
-import { StemsPage } from './pages/StemsPage';
 import { ImportPage, Placeholder } from './pages/ImportPage';
-import { AssistantPanel } from './assistant/AssistantPanel';
 import { registerWebMcp } from './webmcp';
+import { isNarrow } from './scope/device';
+import { useDeferred } from './components/deferred';
+
+// Split off code that isn't needed for first paint (phones especially): the stem
+// splitter (ONNX glue) and the assistant (markdown + DOMPurify).
+const stemsComponent = () => import('./pages/StemsPage').then((m) => m.StemsPage);
+const loadAssistant = () => import('./assistant/AssistantPanel');
+// Desktop shows the assistant at once, so start fetching it now, before the scope
+// engine compiles shaders and keeps the main thread busy. Phones fetch on first tap.
+if (!isNarrow()) void loadAssistant();
+const assistantComponent = () => loadAssistant().then((m) => m.AssistantPanel);
 
 const LABEL: Record<PageId, string> = {
   import: 'Import', stems: 'Stems', layers: 'Layers', scene: 'Scene', sequencer: 'Sequencer', story: 'Story', render: 'Render', export: 'Export',
 };
 
 function Page({ page }: { page: PageId }) {
+  const StemsPage = useDeferred(stemsComponent, page === 'stems');
   switch (page) {
     case 'layers':
       return <LayersPage />;
     case 'stems':
-      return <StemsPage />;
+      return StemsPage ? <StemsPage /> : <p className="center-page dim">Loading…</p>;
     case 'import':
       return <ImportPage />;
     case 'scene':
@@ -34,7 +44,8 @@ const fromHash = (): PageId => {
 
 export function App() {
   const page = useStore((s) => s.page);
-  const [assistant, setAssistant] = useState(true);
+  const [assistant, setAssistant] = useState(() => !isNarrow());
+  const AssistantPanel = useDeferred(assistantComponent, assistant);
 
   useEffect(() => {
     setPage(fromHash());
@@ -58,15 +69,15 @@ export function App() {
             </button>
           ))}
         </nav>
-        <button onClick={() => setAssistant(!assistant)} aria-pressed={assistant} data-testid="assistant-toggle">
-          ✦ Assistant
+        <button className="assistant-toggle" onPointerDown={() => void loadAssistant()} onClick={() => setAssistant(!assistant)} aria-pressed={assistant} aria-label="Toggle assistant" data-testid="assistant-toggle">
+          ✦<span className="label"> Assistant</span>
         </button>
       </header>
       <div className="main">
         <main className="page">
           <Page page={page} />
         </main>
-        {assistant && <AssistantPanel onClose={() => setAssistant(false)} />}
+        {assistant && AssistantPanel && <AssistantPanel onClose={() => setAssistant(false)} />}
       </div>
     </div>
   );

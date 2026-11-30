@@ -1,4 +1,5 @@
-import { ScopeEngine, FpsMeter } from '@phosphor/engine';
+import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosphor/engine';
+import { initialTier } from './device';
 import type { Layer } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
@@ -12,6 +13,8 @@ export interface ScopeStats {
   width: number;
   height: number;
   audio: boolean;
+  tier: Tier;
+  tierLocked: boolean;
 }
 
 const MAX_LAYERS = 4;
@@ -33,12 +36,25 @@ export class ScopeController {
   private layers: readonly Layer[] = [];
   private pathMs = 0;
   rotate = true;
+  /** Set when the viewport is off-screen: skip all render work. */
+  paused = false;
+  private readonly governor: QualityGovernor;
+  private readonly tierLocked: boolean;
   onStats: ((s: ScopeStats) => void) | null = null;
 
   private constructor(
     private readonly engine: ScopeEngine,
     private readonly canvas: HTMLCanvasElement,
-  ) {}
+  ) {
+    const { tier, locked } = initialTier();
+    this.tierLocked = locked;
+    this.governor = new QualityGovernor(tier, { locked });
+    engine.setQuality(TIERS[tier]);
+  }
+
+  get tier(): Tier {
+    return this.governor.tier;
+  }
 
   static async mount(canvas: HTMLCanvasElement, forceWebGL = false): Promise<ScopeController> {
     const engine = await ScopeEngine.create(canvas, { forceWebGL, maxLayers: MAX_LAYERS });
@@ -74,7 +90,7 @@ export class ScopeController {
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
-    this.engine.resize(Math.max(1, rect.width), Math.max(1, rect.height), Math.min(2, devicePixelRatio || 1));
+    this.engine.resize(Math.max(1, rect.width), Math.max(1, rect.height), devicePixelRatio || 1);
   }
 
   private retable(): void {
@@ -85,9 +101,19 @@ export class ScopeController {
   }
 
   private frame(t: number): void {
+    this.raf = requestAnimationFrame((tt) => this.frame(tt));
+    if (this.paused) {
+      this.last = 0;
+      return;
+    }
     const dt = this.last ? (t - this.last) / 1000 : 1 / 60;
     this.last = t;
     this.fps.tick(dt * 1000);
+    const changed = this.governor.onFrame(dt * 1000);
+    if (changed) {
+      this.engine.setQuality(TIERS[changed]);
+      console.info(`[phosphor] render tier -> ${changed} (${this.fps.fps.toFixed(0)} fps)`);
+    }
     if (this.rotate) this.angle += dt * 0.6;
     this.sinceRetable += dt;
     if (this.sinceRetable >= 1 / RETABLE_HZ) {
@@ -111,8 +137,9 @@ export class ScopeController {
       width: this.canvas.width,
       height: this.canvas.height,
       audio: this.player.running,
+      tier: this.governor.tier,
+      tierLocked: this.tierLocked,
     });
-    this.raf = requestAnimationFrame((tt) => this.frame(tt));
   }
 
   dispose(): void {
