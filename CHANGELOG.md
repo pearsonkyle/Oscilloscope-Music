@@ -2,6 +2,22 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.3.0 — 2026-11-30
+
+### Added
+- **Video export** (Export page): portrait 9:16, feed 4:5, square 1:1 and landscape 16:9 at 720p or 1080p, 30 or 60 fps, 5–60 s. Rendered and encoded in the browser with WebCodecs (Mediabunny): MP4/H.264 (AAC or Opus audio), WebM fallback. Live preview, progress with ETA, cancel. See ADR 0011.
+- **Music overlays** for videos: title card (title, artist, BPM, key), layer legend with glyphs and note names, scrolling piano-roll note roll with beat/bar grid, spectrum bars, progress bar. Each can be switched off; the scope grows to fill the space.
+- `video_set` tool (assistant, WebMCP, MCP): undoable video settings. Tool schema 0.2.0.
+- Project schema 0.2.0: `video` settings (0.1.0 files load with defaults).
+- `FrameRenderer` (packages/audio): frame-locked render of all layers for export; `ScopeEngine.setBeamScale`.
+
+### Changed
+- **Assistant starts minimized** behind an "Ask" button. On desktop it opens as a small floating window you can drag by its title bar and resize from the top-left grip (arrow keys work too); position and size are remembered. On phones it is a bottom sheet with a draggable height. Minimizing keeps the conversation. Esc minimizes.
+- Pages are full width now that the assistant floats.
+
+### Fixed
+- Phone nav buttons no longer squash into each other.
+
 ## 0.2.0 — 2026-11-30
 
 ### Added

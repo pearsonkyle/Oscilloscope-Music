@@ -14,6 +14,7 @@ test('assistant runs a tool via an OpenAI-compatible endpoint, sanitises output,
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
   });
   await open(page, 'layers');
+  await page.getByTestId('assistant-toggle').click();
   await page.getByRole('button', { name: '⚙' }).click();
   await page.getByPlaceholder('optional for local servers').fill('sk-local-test');
   await page.getByRole('button', { name: 'Save' }).click();

@@ -1,0 +1,263 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { VIDEO_FORMATS, VIDEO_FORMAT_IDS, formatSize, type Overlays, type VideoFormatId, type VideoSettings } from '@phosphor/core';
+import { bus, callTool, useStore } from '../state/store';
+import { VideoComposer } from '../video/composer';
+import { exportVideo, type ExportProgress, type ExportResult } from '../video/encode';
+import { download, layersToMultichannel } from '../export/wav-export';
+
+const setVideo = (patch: Partial<Omit<VideoSettings, 'overlays'>> & { overlays?: Partial<Overlays> }) => callTool('video_set', patch, 'ui');
+
+const OVERLAY_LABELS: Record<keyof Overlays, string> = {
+  title: 'Title card',
+  legend: 'Layer legend',
+  noteRoll: 'Note roll (piano roll)',
+  spectrum: 'Spectrum bars',
+  progress: 'Progress bar',
+};
+
+const PREVIEW_SHORT = 360;
+
+function FormatPicker({ value }: { value: VideoFormatId }) {
+  return (
+    <div className="format-grid" role="radiogroup" aria-label="Video format">
+      {VIDEO_FORMAT_IDS.map((id) => {
+        const f = VIDEO_FORMATS[id];
+        const [aw, ah] = f.aspect;
+        const box = 34;
+        const w = aw >= ah ? box : (box * aw) / ah;
+        const h = ah >= aw ? box : (box * ah) / aw;
+        return (
+          <button key={id} role="radio" aria-checked={value === id} className="format-card" onClick={() => setVideo({ format: id })} data-testid={`format-${id}`}>
+            <span className="format-thumb" aria-hidden="true">
+              <span style={{ width: w, height: h }} />
+            </span>
+            <span>
+              <b>{f.label}</b>
+              <span className="dim small">{f.hint}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A text box that commits on blur or Enter, so typing makes one undo step, not one per key. */
+function CommitText({ label, value, max, onCommit, placeholder }: { label: string; value: string; max: number; onCommit: (v: string) => void; placeholder?: string }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => draft.trim() !== value && onCommit(draft.trim().slice(0, max));
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input type="text" value={draft} maxLength={max} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} aria-label={label} />
+    </label>
+  );
+}
+
+function Preview({ settings, paused }: { settings: VideoSettings; paused: boolean }) {
+  const project = useStore((s) => s.project);
+  const host = useRef<HTMLDivElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (paused) return;
+    let raf = 0;
+    let composer: VideoComposer | null = null;
+    let live = true;
+    const timer = setTimeout(() => {
+      VideoComposer.create(project, settings, { shortSide: PREVIEW_SHORT })
+        .then((c) => {
+          if (!live) return c.dispose();
+          composer = c;
+          c.canvas.className = 'preview-canvas';
+          c.canvas.setAttribute('role', 'img');
+          c.canvas.setAttribute('aria-label', `Video preview, ${VIDEO_FORMATS[settings.format].label}`);
+          host.current?.replaceChildren(c.canvas);
+          let acc = 0;
+          let last = 0;
+          const loop = (t: number) => {
+            raf = requestAnimationFrame(loop);
+            acc += last ? (t - last) / 1000 : 1 / settings.fps;
+            last = t;
+            // Real-time playback; skip ahead at most 2 frames when the device is slow.
+            let steps = Math.min(2, Math.floor(acc * settings.fps));
+            acc -= steps / settings.fps;
+            if (acc > 1) acc = 0;
+            while (steps-- > 0) {
+              c.step();
+              if (c.done) c.rewind();
+            }
+          };
+          raf = requestAnimationFrame(loop);
+          setErr(null);
+        })
+        .catch((e: unknown) => setErr(String(e instanceof Error ? e.message : e)));
+    }, 120);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      composer?.dispose();
+    };
+  }, [project, settings, paused]);
+  const size = formatSize(settings.format, settings.resolution);
+  return (
+    <div className="preview-wrap">
+      <div className="preview-host" ref={host} style={{ aspectRatio: `${size.width} / ${size.height}`, ['--ar' as string]: size.width / size.height }} data-testid="video-preview" />
+      {paused && <p className="dim small">Preview paused while exporting.</p>}
+      {err && <p className="error">{err}</p>}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="export-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+const fmtMB = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
+
+export function ExportPage() {
+  const settings = useStore((s) => s.project.video);
+  const project = useStore((s) => s.project);
+  const canUndo = useStore((s) => s.canUndo);
+  const [progress, setProgress] = useState<ExportProgress | null>(null);
+  const [result, setResult] = useState<ExportResult | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const size = formatSize(settings.format, settings.resolution);
+  const busy = progress !== null;
+
+  const start = async () => {
+    setErr(null);
+    setResult(null);
+    abort.current = new AbortController();
+    setProgress({ frame: 0, frames: 1, elapsedMs: 0 });
+    try {
+      const r = await exportVideo(project, settings, setProgress, abort.current.signal);
+      setResult(r);
+      download(r.blob, r.filename);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setErr(String(e instanceof Error ? e.message : e));
+    } finally {
+      setProgress(null);
+      abort.current = null;
+    }
+  };
+
+  // Warn before closing the tab mid-export.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [busy]);
+
+  const pct = progress ? Math.round((100 * progress.frame) / progress.frames) : 0;
+  const eta = progress && progress.frame > 0 ? ((progress.elapsedMs / progress.frame) * (progress.frames - progress.frame)) / 1000 : null;
+
+  return (
+    <div className="export-page">
+      <div className="export-settings">
+        <h1>Export video</h1>
+        <Section title="Format">
+          <FormatPicker value={settings.format} />
+        </Section>
+        <Section title="Quality and length">
+          <label className="field">
+            <span>Resolution</span>
+            <select value={settings.resolution} onChange={(e) => setVideo({ resolution: Number(e.target.value) as 720 | 1080 })} aria-label="Resolution">
+              <option value={720}>720p</option>
+              <option value={1080}>1080p</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Frame rate</span>
+            <select value={settings.fps} onChange={(e) => setVideo({ fps: Number(e.target.value) as 30 | 60 })} aria-label="Frame rate">
+              <option value={30}>30 fps</option>
+              <option value={60}>60 fps</option>
+            </select>
+          </label>
+          <div className="field">
+            <span>Length</span>
+            <span className="chips" role="group" aria-label="Length">
+              {[5, 15, 30, 60].map((s) => (
+                <button key={s} aria-pressed={settings.durationSec === s} onClick={() => setVideo({ durationSec: s })} data-testid={`duration-${s}`}>
+                  {s} s
+                </button>
+              ))}
+            </span>
+          </div>
+        </Section>
+        <Section title="Text">
+          <CommitText label="Title" value={settings.title} max={80} placeholder={project.name} onCommit={(title) => setVideo({ title })} />
+          <CommitText label="Artist" value={settings.artist} max={80} onCommit={(artist) => setVideo({ artist })} />
+        </Section>
+        <Section title="Overlays">
+          {(Object.keys(OVERLAY_LABELS) as (keyof Overlays)[]).map((k) => (
+            <label key={k} className="check">
+              <input type="checkbox" checked={settings.overlays[k]} onChange={(e) => setVideo({ overlays: { [k]: e.target.checked } })} /> {OVERLAY_LABELS[k]}
+            </label>
+          ))}
+        </Section>
+        <div className="export-actions">
+          {busy ? (
+            <>
+              <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Export progress" data-testid="export-progress">
+                <span style={{ width: `${pct}%` }} />
+              </div>
+              <span className="mono">
+                {pct}% {eta !== null && `· ~${Math.ceil(eta)} s left`}
+              </span>
+              <button onClick={() => abort.current?.abort()}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button className="primary" onClick={start} data-testid="export-video">
+                Export {size.width}×{size.height} video
+              </button>
+              <button onClick={() => bus.undo()} disabled={!canUndo}>
+                Undo
+              </button>
+            </>
+          )}
+        </div>
+        <p className="dim small">Rendered and encoded in your browser (WebCodecs). Nothing is uploaded.</p>
+        {result && (
+          <p className="ok" data-testid="export-result">
+            Saved <b>{result.filename}</b>: {result.width}×{result.height}, {result.seconds.toFixed(1)} s, {result.videoCodec}
+            {result.audioCodec ? ` + ${result.audioCodec}` : ' (no audio encoder)'}, {fmtMB(result.blob.size)}, took {(result.ms / 1000).toFixed(1)} s.{' '}
+            <button onClick={() => download(result.blob, result.filename)}>Download again</button>
+          </p>
+        )}
+        {result && result.mime === 'video/mp4' && result.audioCodec !== 'aac' && (
+          <p className="warn small" data-testid="export-codec-note">
+            This browser has no AAC encoder, so the audio is {result.audioCodec ?? 'missing'}. Most players handle it, but some upload flows want AAC. Chrome or Edge on Windows/macOS, or Safari,
+            encode AAC.
+          </p>
+        )}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
+        <Section title="Audio only">
+          <button
+            onClick={() => {
+              const { wav, manifest } = layersToMultichannel(project.layers);
+              download(wav, 'phosphor-multichannel.wav');
+              download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
+            }}
+          >
+            Multichannel XY WAV + layers.json
+          </button>
+        </Section>
+      </div>
+      <Preview settings={settings} paused={busy} />
+    </div>
+  );
+}

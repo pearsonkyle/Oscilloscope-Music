@@ -1,6 +1,6 @@
 {
   "name": "@phosphor/web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,7 @@
     "@phosphor/ml": "workspace:*",
     "dompurify": "3.5.0",
     "marked": "18.3.0",
+    "mediabunny": "1.66.5",
     "onnxruntime-web": "1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

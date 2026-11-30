@@ -16,16 +16,29 @@ test.describe('phone (390×844, touch)', () => {
     });
   }
 
-  test('assistant starts closed, opens full-width on tap, and closes', async ({ page }) => {
+  test('assistant starts minimized, opens as a full-width bottom sheet, and minimizes', async ({ page }) => {
     await open(page, 'layers');
-    await expect(page.getByRole('complementary', { name: 'Assistant', exact: true })).toHaveCount(0);
-    await page.getByTestId('assistant-toggle').tap();
     const panel = page.getByRole('complementary', { name: 'Assistant', exact: true });
+    await expect(panel).toBeHidden();
+    await page.getByTestId('assistant-toggle').tap();
     await expect(panel).toBeVisible();
     const box = (await panel.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(380);
-    await page.getByRole('button', { name: 'Close assistant' }).tap();
-    await expect(panel).toHaveCount(0);
+    expect(box.y + box.height).toBeGreaterThan(830); // anchored to the bottom
+    expect(box.height).toBeLessThan(844 * 0.8); // the scope stays partly visible above it
+    await page.getByRole('button', { name: 'Minimize assistant' }).tap();
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('assistant-toggle')).toBeVisible();
+  });
+
+  test('assistant sheet height follows the grabber', async ({ page }) => {
+    await open(page, 'layers');
+    await page.getByTestId('assistant-toggle').tap();
+    const panel = page.getByRole('complementary', { name: 'Assistant', exact: true });
+    const h0 = (await panel.boundingBox())!.height;
+    await page.getByTestId('assistant-grabber').focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+    await expect.poll(async () => (await panel.boundingBox())!.height).toBeGreaterThan(h0 + 100);
   });
 
   test('scope is first, square-ish and fills the width; starts on a cheaper tier', async ({ page }) => {
@@ -40,7 +53,7 @@ test.describe('phone (390×844, touch)', () => {
   test('touch targets are at least 44 px tall', async ({ page }) => {
     await open(page, 'layers');
     const small = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.sitebar button, .transport button, .layer-item, .panel button')]
+      [...document.querySelectorAll<HTMLElement>('.sitebar button, .transport button, .layer-item, .panel button, .assistant-launcher')]
         .filter((b) => b.offsetParent !== null)
         .map((b) => ({ text: b.textContent?.trim().slice(0, 20), h: b.getBoundingClientRect().height }))
         .filter((b) => b.h < 44),
@@ -90,8 +103,64 @@ test.describe('desktop', () => {
     await expect(page.getByTestId('fps-overlay')).toContainText('quality: low (auto)', { timeout: 120_000 });
   });
 
-  test('assistant open by default on desktop', async ({ page }) => {
+  test('assistant starts minimized and opens as a small floating window', async ({ page }) => {
     await open(page, 'layers');
-    await expect(page.getByRole('complementary', { name: 'Assistant', exact: true })).toBeVisible();
+    const panel = page.getByRole('complementary', { name: 'Assistant', exact: true });
+    await expect(panel).toBeHidden();
+    await page.getByTestId('assistant-toggle').click();
+    await expect(panel).toBeVisible();
+    const b = (await panel.boundingBox())!;
+    expect(b.width).toBeLessThanOrEqual(400);
+    expect(b.x + b.width).toBeGreaterThan(1280 - 40); // bottom-right corner
+    expect(b.y + b.height).toBeGreaterThan(720 - 40);
+    await expect(page.getByLabel('Message')).toBeFocused();
+  });
+
+  test('assistant window can be dragged and resized, remembers it, and keeps the chat when minimized', async ({ page }) => {
+    await open(page, 'layers');
+    await page.getByTestId('assistant-toggle').click();
+    const panel = page.getByRole('complementary', { name: 'Assistant', exact: true });
+    const b0 = (await panel.boundingBox())!;
+    // Drag by the title bar.
+    const title = page.getByTestId('assistant-header').locator('.drag-title');
+    const t = (await title.boundingBox())!;
+    await page.mouse.move(t.x + 5, t.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(t.x - 300, t.y - 150, { steps: 5 });
+    await page.mouse.up();
+    const b1 = (await panel.boundingBox())!;
+    expect(Math.round(b1.x)).toBe(Math.round(b0.x - 305));
+    expect(Math.round(b1.y)).toBe(Math.round(b0.y - 155));
+    // Resize from the top-left grip: bottom-right stays put.
+    const g = (await page.getByTestId('assistant-resize').boundingBox())!;
+    await page.mouse.move(g.x + 4, g.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(g.x - 96, g.y - 46, { steps: 5 });
+    await page.mouse.up();
+    const b2 = (await panel.boundingBox())!;
+    expect(Math.round(b2.width)).toBe(Math.round(b1.width + 100));
+    expect(Math.round(b2.x + b2.width)).toBe(Math.round(b1.x + b1.width));
+    // Can't be dragged off-screen.
+    const t2 = (await title.boundingBox())!;
+    await page.mouse.move(t2.x + 5, t2.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(-2000, -2000, { steps: 3 });
+    await page.mouse.up();
+    const b3 = (await panel.boundingBox())!;
+    expect(b3.x).toBeGreaterThanOrEqual(0);
+    expect(b3.y).toBeGreaterThanOrEqual(0);
+    // Typed text survives minimize / reopen.
+    await page.getByLabel('Message').fill('keep me');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('assistant-toggle')).toBeFocused();
+    await page.getByTestId('assistant-toggle').click();
+    await expect(page.getByLabel('Message')).toHaveValue('keep me');
+    // Geometry persists across reloads.
+    await page.reload();
+    await page.getByTestId('assistant-toggle').click();
+    const b4 = (await panel.boundingBox())!;
+    expect(Math.round(b4.width)).toBe(Math.round(b2.width));
+    expect(Math.round(b4.x)).toBe(Math.round(b3.x));
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ToolError } from '@phosphor/core';
 import { callTool, pageRegistry, useStore } from '../state/store';
 import { bridge } from '../bridge/client';
@@ -46,7 +46,17 @@ function BridgeBox() {
   );
 }
 
-export function AssistantPanel({ onClose }: { onClose: () => void }) {
+export interface PanelFrame {
+  className: string;
+  style?: CSSProperties;
+  hidden?: boolean;
+  /** Starts a window drag; ignored when the press lands on a control. */
+  onHeaderPointerDown?: (e: PointerEvent<HTMLElement>) => void;
+  /** Extra chrome (resize grips) placed inside the window. */
+  extras?: ReactNode;
+}
+
+export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: { onClose: () => void; frame?: PanelFrame }) {
   const page = useStore((s) => s.page);
   const calls = useStore((s) => s.calls);
   const scope = useMemo(() => pageRegistry(page), [page]);
@@ -107,9 +117,10 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside className="assistant" aria-label="Assistant">
-      <header>
-        <b>✦ Assistant</b>
+    <aside className={frame.className} style={frame.style} hidden={frame.hidden} aria-label="Assistant" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      {frame.extras}
+      <header onPointerDown={frame.onHeaderPointerDown} data-testid="assistant-header">
+        <b className="drag-title">✦ Assistant</b>
         <span>
           <span className="chip" title="Tools the assistant can use on this page">
             Tools: {page} + global ({scope.list().length})
@@ -117,8 +128,8 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
           <button onClick={() => setShowSettings(!showSettings)} aria-expanded={showSettings}>
             ⚙
           </button>{' '}
-          <button onClick={onClose} aria-label="Close assistant">
-            ×
+          <button onClick={onClose} aria-label="Minimize assistant" title="Minimize (Esc)">
+            –
           </button>
         </span>
       </header>
