@@ -2,6 +2,15 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.9.0 — 2026-11-30
+
+### Added
+- **Suggest look** (Layers inspector). Measures how the layer sounds (low or high, punchy, busy, sustained, noisy, moving pitch) from its pattern, or from its band of the imported track, and offers the three nearest looks from a hand-made table (pulse ring, heavy cube, rolling torus, acid figure, melody knot, star hit, spiral bloom, glass sphere, hat fuzz). Click one to apply it; Undo reverts it. A look keeps the layer's place, size, color and sound. ADR 0015.
+- Tool `visual_match` (schema 0.8.0) for the assistant and MCP.
+
+### Changed
+- CLAP embeddings are dropped from the plan in favour of this mapping (no model download).
+
 ## 0.8.0 — 2026-11-30
 
 ### Added

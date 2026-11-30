@@ -15,6 +15,7 @@ import { StemLanes } from '../components/StemLanes';
 import { glyphFor } from '../components/glyphs';
 import { PresetBar } from '../components/PresetBar';
 import { SynthPanel } from '../components/SynthPanel';
+import { LookSuggest } from '../components/LookSuggest';
 import { download, fileStem, scopeStillPng, scopeWav } from '../export/wav-export';
 import { removeTrack, useTrack } from '../audio/track';
 
@@ -92,6 +93,7 @@ function Inspector() {
           <option value="spiral">spiral</option>
         </select>
       </label>
+      <LookSuggest layer={layer} />
       {layer.shape.kind === 'spiral' &&
         (
           [

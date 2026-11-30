@@ -5,7 +5,7 @@ import type { ScopeSignalData } from '../scope/still.js';
 import type { BandEnvelopes } from '../story/detect.js';
 
 /** Tool schema version (semver). Breaking changes to any tool's input bump MAJOR. */
-export const TOOL_SCHEMA_VERSION = '0.7.0';
+export const TOOL_SCHEMA_VERSION = '0.8.0';
 
 /** Host capability: render the scope-true signal (the audio engine lives outside core). */
 export type ScopeRender = (

@@ -10,3 +10,4 @@ export * from './music/index.js';
 export * from './presets/index.js';
 export * from './scope/index.js';
 export * from './story/index.js';
+export * from './visual/index.js';

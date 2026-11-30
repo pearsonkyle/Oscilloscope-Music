@@ -2,13 +2,14 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.7.0)
+## Tools (schema v0.8.0)
 
 | Tool | Args | Undoable |
 |---|---|---|
 | `project_get_state` | `include?: ("layers"\|"story"\|"stems")[]` | – |
 | `layer_add` | `type`, `stemId?`, `color?`, `name?` | ✓ |
 | `layer_update` | `layerId`, `patch{color,intensity,persistence,glow,freqHz,freqLock,visible,name,shape,seq,synth(partial),picture(partial)}` | ✓ |
+| `visual_match` | `layerId`, `k?` (1..9, default 3), `apply?` (default false), `lookId?` | ✓ (when `apply`) |
 | `preset_list` | – | – |
 | `preset_load` | `presetId` (see `preset_list`) | ✓ |
 | `project_set_tempo` | `bpm`, `name?` | ✓ |
@@ -25,6 +26,8 @@ Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls 
 | `bridge_pair` | `token` | – |
 
 Story sections change how layers look over song time (visibility, brightness, size, colors, transitions), never their notes, so `scope_still`, Scope WAV and video export all follow the story and the WAV still draws what is on screen.
+
+`visual_match` measures how a layer sounds (register, punch, density, sustain, noise, pitch motion; from its band of the imported track when one is loaded, else from its pattern) and ranks a hand-made look table (ADR 0015). With `apply` it changes only shape, pulse, warp, spin and trail, so the layer keeps its place, size, color and sound. Follow it with `scope_still` to check the picture.
 
 Rendering the video is a button on the Export page (it encodes in the browser); agents set it up with `video_set`.
 
