@@ -106,3 +106,17 @@ GitHub Actions can't run on this account right now (the billing block). The same
   videos at 1080p (87–118 s each on the software GPU).
 - To check on real hardware: how the presets sound on speakers/headphones, live audio timing
   against the picture, and CPU use of 4 filtered voices on a phone.
+
+## Update 2026-11-30 (v0.6.0): scope-true signal, stills, track import, audit
+- Default output is now scope-true (ADR 0013): one X/Y signal draws all layers and is the
+  sound. Signal menu on the Layers transport switches to Studio mix. Scope WAV and Save still
+  buttons sit next to it and on the Export page.
+- `scope_still` gives agents a PNG plus metrics; see docs/mcp.md.
+- Import page loads a local track (memory only) that drives the layers; not scope-true.
+- Checked here: unit tests prove WAV = drawn signal; stills of all six presets rendered and
+  inspected (mushroom_garden redraws ~20 Hz, the others 25-65 Hz).
+- Not checkable here: how scope-true sounds on speakers, and the WAV on a hardware scope.
+  The sandbox's software WebGPU draws a white canvas; the WebGL2 path was used for screenshots.
+- Next: a fitting loop on top of the rasteriser (target image -> picture parameters), and
+  octave-up drawing for low voices to raise refresh rate.
+

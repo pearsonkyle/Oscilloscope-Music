@@ -15,6 +15,7 @@ export function ScopeViewport() {
   const [error, setError] = useState<string | null>(null);
   const layers = useStore((s) => s.project.layers);
   const bpm = useStore((s) => s.project.bpm);
+  const signal = useStore((s) => s.project.signal);
 
   useEffect(() => {
     let disposed = false;
@@ -27,6 +28,7 @@ export function ScopeViewport() {
         ctrl = shared = c;
         if (new URLSearchParams(location.search).has('debug')) (globalThis as unknown as { __phosphorScope?: ScopeController }).__phosphorScope = c;
         c.setBpm(useStore.getState().project.bpm);
+        c.setSignal(useStore.getState().project.signal);
         c.setLayers(useStore.getState().project.layers);
         c.onStats = (s) => {
           const g = globalThis as unknown as { __phosphorFrames?: number };
@@ -58,6 +60,7 @@ export function ScopeViewport() {
 
   useEffect(() => shared?.setLayers(layers), [layers]);
   useEffect(() => shared?.setBpm(bpm), [bpm]);
+  useEffect(() => shared?.setSignal(signal), [signal]);
 
   return (
     <div className="viewport" data-testid="scope-viewport">
@@ -75,7 +78,7 @@ export function ScopeViewport() {
         {error
           ? `renderer error: ${error}`
           : stats
-            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.audio ? 'audio: live' : 'audio: preview'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
+            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.track ? (stats.audio ? 'audio: track' : 'audio: track (stopped)') : stats.audio ? 'audio: live' : 'audio: preview'}  ${stats.scope ? 'scope-true' : stats.track ? 'follows track' : 'studio'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
             : 'starting renderer…'}
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosphor/engine';
 import { initialTier } from './device';
-import type { Layer } from '@phosphor/core';
+import type { Layer, Project } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
+import { getTrack, levelsFor, trackPlayer } from '../audio/track';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
 
 export interface ScopeStats {
@@ -13,6 +14,10 @@ export interface ScopeStats {
   width: number;
   height: number;
   audio: boolean;
+  /** An imported track is driving the picture. */
+  track: boolean;
+  /** The picture is the scope-true signal (one beam). */
+  scope: boolean;
   tier: Tier;
   tierLocked: boolean;
 }
@@ -69,6 +74,25 @@ export class ScopeController {
   }
 
   private bpm = 128;
+  private signal: Project['signal'] = 'scope';
+  private solo: number | null = null;
+
+  /** scope = one beam draws the layers in turn and is the sound; studio = layered mix. */
+  setSignal(signal: Project['signal']): void {
+    this.signal = signal;
+    this.applyOutput();
+  }
+
+  /** Hear one layer on its own (null = everything). */
+  setSolo(index: number | null): void {
+    this.solo = index;
+    this.applyOutput();
+  }
+
+  private applyOutput(): void {
+    this.local.scope = this.signal === 'scope';
+    this.player.setOutput(this.solo !== null ? 'solo' : this.signal === 'scope' ? 'scope' : 'mix', this.solo ?? 0);
+  }
 
   /** Song tempo for sequenced layers (preview and live audio). */
   setBpm(bpm: number): void {
@@ -89,13 +113,21 @@ export class ScopeController {
     this.sinceRetable = Infinity;
   }
 
+  /** Play: the imported track when there is one, else the layers' own song. */
   async startAudio(): Promise<void> {
+    if (getTrack()) {
+      await this.player.stop();
+      await trackPlayer.play(0);
+      return;
+    }
     await this.player.start();
+    this.applyOutput();
     this.player.setTransport(this.bpm, true);
     this.sinceRetable = Infinity;
   }
 
   async stopAudio(): Promise<void> {
+    trackPlayer.stop();
     await this.player.stop();
   }
 
@@ -132,7 +164,10 @@ export class ScopeController {
       this.sinceRetable = 0;
       this.retable();
     }
-    const source: SampleSource = this.player.running ? ringSource(this.player) : this.local;
+    // With an imported track loaded, the picture follows it (at rest while it is stopped).
+    const track = getTrack();
+    this.local.setFollow(track ? (trackPlayer.playing ? levelsFor(track, this.layers, trackPlayer.position) : this.layers.map(() => 0.35)) : null);
+    const source: SampleSource = this.player.running && !track ? ringSource(this.player) : this.local;
     this.local.setFrameTime(dt);
     const n = Math.min(this.layers.length, MAX_LAYERS);
     for (let i = 0; i < n; i++) {
@@ -148,7 +183,9 @@ export class ScopeController {
       backend: this.engine.backend,
       width: this.canvas.width,
       height: this.canvas.height,
-      audio: this.player.running,
+      audio: this.player.running || trackPlayer.playing,
+      track: track !== null,
+      scope: this.signal === 'scope' && track === null && this.solo === null,
       tier: this.governor.tier,
       tierLocked: this.tierLocked,
     });
@@ -156,6 +193,7 @@ export class ScopeController {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    trackPlayer.stop();
     void this.player.close();
     this.engine.dispose();
   }

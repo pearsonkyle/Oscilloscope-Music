@@ -1,5 +1,5 @@
 import { tableForShape, type Layer } from '@phosphor/core';
-import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, ringReadLatest, RING_FRAME, type SeqVoice, type SeqVoiceOut } from '@phosphor/audio';
+import { createScopeMux, createSeqVoice, FLAG_IDLE, muxScope, renderSeqVoice, setSeqVoiceTable, ringReadLatest, RING_FRAME, type SeqVoice, type SeqVoiceOut } from '@phosphor/audio';
 import type { OsciPlayer } from '../audio/player';
 
 /** Supplies each layer's newest XYZ frames to the renderer once per animation frame. */
@@ -24,32 +24,42 @@ export const ringSource = (player: OsciPlayer): SampleSource => ({
  */
 export class LocalSource implements SampleSource {
   private readonly voices: SeqVoice[];
-  private readonly buf: SeqVoiceOut = {
-    l: new Float32Array(MAX_FRAMES_PER_READ),
-    r: new Float32Array(MAX_FRAMES_PER_READ),
-    vx: new Float32Array(MAX_FRAMES_PER_READ),
-    vy: new Float32Array(MAX_FRAMES_PER_READ),
-    vz: new Float32Array(MAX_FRAMES_PER_READ),
-  };
+  private readonly bufs: Required<SeqVoiceOut>[];
+  private readonly active: boolean[];
+  private readonly owner = new Int8Array(MAX_FRAMES_PER_READ);
+  private readonly muxX = new Float32Array(MAX_FRAMES_PER_READ);
+  private readonly muxY = new Float32Array(MAX_FRAMES_PER_READ);
+  private readonly mux = createScopeMux();
   private layers: readonly Layer[] = [];
   private bpm = 128;
   /** Sample clock of the silent preview, so sequenced layers pulse even before audio starts. */
   private sample = 0;
-  private advanced = false;
+  private rendered = false;
+  private follow: readonly number[] | null = null;
   private dt = 1 / 60;
+  /** Scope-true: one beam, layers drawn in turn (see muxScope). Ignored while following a track. */
+  scope = false;
 
   constructor(
     layerCount: number,
     readonly sampleRate = 48000,
   ) {
     this.voices = Array.from({ length: layerCount }, (_, i) => createSeqVoice(sampleRate, 0x9e3779b9 ^ (i + 1)));
+    const buf = (): Float32Array => new Float32Array(MAX_FRAMES_PER_READ);
+    this.bufs = this.voices.map(() => ({ l: buf(), r: buf(), vx: buf(), vy: buf(), vz: buf(), flag: new Uint8Array(MAX_FRAMES_PER_READ) }));
+    this.active = this.voices.map(() => false);
   }
 
   /** Start a new animation frame of dt seconds (all layers read the same span). */
   setFrameTime(dtSec: number): void {
-    if (this.advanced) this.sample += this.frames();
-    this.advanced = false;
+    if (this.rendered) this.sample += this.frames();
+    this.rendered = false;
     this.dt = Math.min(0.1, Math.max(0, dtSec));
+  }
+
+  /** Levels (0..1 per layer) from an imported track, or null to play the layers' own patterns. */
+  setFollow(levels: readonly number[] | null): void {
+    this.follow = levels;
   }
 
   setBpm(bpm: number): void {
@@ -67,17 +77,34 @@ export class LocalSource implements SampleSource {
     });
   }
 
+  /** Render every layer for this frame once; read() then hands out each layer's part. */
+  private renderAll(): void {
+    const n = this.frames();
+    const t = { bpm: this.bpm, sample: this.sample, playing: true };
+    this.voices.forEach((v, i) => {
+      const l = this.layers[i];
+      this.active[i] = Boolean(l?.visible && v.osc.table);
+      if (!l || !v.osc.table) {
+        this.bufs[i]!.flag.fill(FLAG_IDLE, 0, n);
+        return;
+      }
+      renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture, followLevel: this.follow ? (this.follow[i] ?? 0) : undefined }, t, this.bufs[i]!, 0, n);
+    });
+    if (this.scope && !this.follow) muxScope(this.mux, this.bufs, this.active, n, this.muxX, this.muxY, this.owner, 0);
+    this.rendered = true;
+  }
+
   read(layer: number, out: Float32Array): number {
     const v = this.voices[layer];
-    const l = this.layers[layer];
-    if (!v?.osc.table || !l) return 0;
+    if (!v?.osc.table || !this.layers[layer]) return 0;
+    if (!this.rendered) this.renderAll();
     const n = this.frames();
-    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
-    this.advanced = true;
-    const b = this.buf;
+    const b = this.bufs[layer]!;
+    const masked = this.scope && !this.follow;
     for (let i = 0; i < n; i++) {
-      out[i * 3] = b.vx[i]!;
-      out[i * 3 + 1] = b.vy[i]!;
+      const mine = !masked || this.owner[i] === layer;
+      out[i * 3] = mine ? b.vx[i]! : Number.NaN;
+      out[i * 3 + 1] = mine ? b.vy[i]! : Number.NaN;
       out[i * 3 + 2] = b.vz[i]!;
     }
     return n;

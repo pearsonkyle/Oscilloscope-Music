@@ -17,7 +17,7 @@ test('assistant runs a tool via an OpenAI-compatible endpoint, sanitises output,
   await page.getByTestId('assistant-toggle').click();
   await page.getByRole('button', { name: '⚙' }).click();
   await page.getByPlaceholder('optional for local servers').fill('sk-local-test');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem('phosphor.keys.openai'))).toBe('sk-local-test');
 
   await page.getByLabel('Message').fill('make the bass magenta');

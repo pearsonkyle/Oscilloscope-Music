@@ -190,7 +190,7 @@ describe('scene composition (schema 0.4.0)', () => {
     const { picture: _p, ...old } = demoProject().layers[0]!;
     expect(LayerSchema.parse(old).picture).toEqual(DEFAULT_PICTURE);
     expect(DEFAULT_PICTURE).toMatchObject({ x: 0, y: 0, scale: 1, warp: 1 });
-    expect(SCHEMA_VERSION).toBe('0.4.0');
+    expect(SCHEMA_VERSION).toBe('0.5.0');
   });
   it('every preset is a composed scene: shapes fit the screen, stay mostly clean, and accents do not pile on the subject', () => {
     for (const p of PRESETS) {
@@ -228,5 +228,73 @@ describe('scene composition (schema 0.4.0)', () => {
     reg.call({ bus }, 'layer_update', { layerId: 'layer_bass', patch: { picture: { x: 0.4, scale: 0.3 } } });
     const pic = bus.state.layers.find((l) => l.id === 'layer_bass')!.picture;
     expect(pic).toMatchObject({ x: 0.4, y: 0, scale: 0.3 });
+  });
+});
+
+describe('track import support', () => {
+  it('project_set_tempo sets bpm (and name) undoably and validates', () => {
+    const bus = new CommandBus(memoryStore(demoProject()));
+    const reg = createRegistry(coreTools);
+    reg.call({ bus }, 'project_set_tempo', { bpm: 136, name: 'My Track' });
+    expect(bus.state.bpm).toBe(136);
+    expect(bus.state.name).toBe('My Track');
+    expect(bus.state.video.title).toBe('My Track');
+    bus.undo();
+    expect(bus.state.bpm).toBe(128);
+    expect(() => reg.call({ bus }, 'project_set_tempo', { bpm: 5 })).toThrow();
+  });
+  it('layers follow bands by role, falling back to their order', async () => {
+    const { bandForLayer } = await import('../src/index.js');
+    expect(bandForLayer('layer_drums', 3)).toBe(0);
+    expect(bandForLayer('layer_bass', 0)).toBe(1);
+    expect(bandForLayer('layer_vocals', 0)).toBe(2);
+    expect(bandForLayer('layer_other', 0)).toBe(3);
+    expect(bandForLayer('layer_7', 2)).toBe(2);
+    expect(bandForLayer('layer_9', 5)).toBe(1);
+  });
+});
+
+describe('spiral shapes', () => {
+  const table = (shape: Shape, angle = 0) => tableForShape(shape, 48000, 110, angle).table;
+  it('a spiral is a closed, continuous path that winds out from the centre and back', () => {
+    const t = table({ kind: 'spiral', turns: 6, arms: 1, lobes: 0, depth: 0 });
+    const n = t.x.length;
+    expect(n).toBe(436);
+    expect(Math.hypot(t.x[0]!, t.y[0]!)).toBeLessThan(0.02);
+    const mid = Math.hypot(t.x[n / 2]!, t.y[n / 2]!);
+    expect(mid).toBeGreaterThan(0.8);
+    expect(mid).toBeLessThanOrEqual(1);
+    let maxStep = 0;
+    for (let i = 0; i < n; i++) maxStep = Math.max(maxStep, Math.hypot(t.x[(i + 1) % n]! - t.x[i]!, t.y[(i + 1) % n]! - t.y[i]!));
+    expect(maxStep).toBeLessThan(0.2); // no jumps: nothing to blank
+    expect(t.z.every((z) => z === 1)).toBe(true);
+    // Radius grows monotonically on the way out.
+    for (let i = 1; i < n / 2; i++) expect(Math.hypot(t.x[i]!, t.y[i]!)).toBeGreaterThanOrEqual(Math.hypot(t.x[i - 1]!, t.y[i - 1]!) - 1e-6);
+  });
+  it('one arm retraces itself; two arms return mirrored', () => {
+    const one = table({ kind: 'spiral', turns: 5, arms: 1, lobes: 0, depth: 0 });
+    const two = table({ kind: 'spiral', turns: 5, arms: 2, lobes: 0, depth: 0 });
+    const n = one.x.length;
+    const k = 100;
+    expect(one.x[n - k]!).toBeCloseTo(one.x[k]!, 5);
+    expect(one.y[n - k]!).toBeCloseTo(one.y[k]!, 5);
+    expect(two.x[n - k]!).toBeCloseTo(two.x[k]!, 5);
+    expect(two.y[n - k]!).toBeCloseTo(-two.y[k]!, 5);
+  });
+  it('spin rotates it rigidly; lobes modulate the radius', () => {
+    const a = table({ kind: 'spiral', turns: 4, arms: 1, lobes: 0, depth: 0 }, 0);
+    const b = table({ kind: 'spiral', turns: 4, arms: 1, lobes: 0, depth: 0 }, Math.PI / 2);
+    expect(b.x[150]!).toBeCloseTo(-a.y[150]!, 5);
+    expect(b.y[150]!).toBeCloseTo(a.x[150]!, 5);
+    const rose = table({ kind: 'spiral', turns: 4, arms: 1, lobes: 5, depth: 0.6 });
+    const n = rose.x.length;
+    let differs = false;
+    for (let i = 0; i < n; i++) if (Math.abs(Math.hypot(rose.x[i]!, rose.y[i]!) - Math.hypot(a.x[i]!, a.y[i]!)) > 0.05) differs = true;
+    expect(differs).toBe(true);
+    expect(rose.x.every((v) => Math.abs(v) <= 1)).toBe(true);
+  });
+  it('there is a spiral preset', () => {
+    const p = PRESETS.find((x) => x.id === 'spiral_bloom')!;
+    expect(p.layers.filter((l) => l.shape.kind === 'spiral').length).toBeGreaterThanOrEqual(3);
   });
 });

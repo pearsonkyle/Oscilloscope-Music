@@ -6,3 +6,6 @@ export type { OsciMessage, OutputMode } from './worklets/osci-synth.worklet.js';
 export * from './frame-renderer.js';
 export * from './synth.js';
 export * from './mix.js';
+export * from './analysis.js';
+export * from './scope-mux.js';
+export * from './scope-signal.js';

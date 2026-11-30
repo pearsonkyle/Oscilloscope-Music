@@ -14,6 +14,10 @@ const KNOBS: Knob[] = [
   { key: 'noise', label: 'noise', min: 0, max: 1, step: 0.01 },
   { key: 'pitchDrop', label: 'pitch drop', min: 0, max: 48, step: 1 },
   { key: 'level', label: 'level', min: 0, max: 1.5, step: 0.01 },
+  { key: 'duck', label: 'pump', min: 0, max: 1, step: 0.01 },
+  { key: 'delay', label: 'delay', min: 0, max: 1, step: 0.01 },
+  { key: 'detune', label: 'width', min: 0, max: 1, step: 0.01 },
+  { key: 'sub', label: 'sub', min: 0, max: 1, step: 0.01 },
 ];
 
 type PicKnob = { key: keyof Picture; label: string; min: number; max: number; step: number };

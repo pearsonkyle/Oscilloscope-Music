@@ -257,6 +257,74 @@ export function drawNoteRoll(ctx: Ctx, r: Rect, layers: readonly Layer[], info: 
   ctx.restore();
 }
 
+/**
+ * Track lanes: with an imported track there are no notes to show, so each layer gets a lane
+ * with the level of the band it follows, scrolling past the same playhead and beat grid.
+ */
+export function drawTrackLanes(ctx: Ctx, r: Rect, layers: readonly Layer[], info: FrameInfo, levelsAt: (videoSec: number) => readonly number[]): void {
+  panel(ctx, r, r.h * 0.08);
+  const shown = layers.map((l, i) => ({ l, i })).filter(({ l }) => l.visible);
+  if (!shown.length) return;
+  const pad = r.h * 0.08;
+  const inner = { x: r.x + pad * 3.2, y: r.y + pad, w: r.w - pad * 4.2, h: r.h - pad * 2 };
+  const laneH = inner.h / shown.length;
+  const beat = 60 / info.bpm;
+  const span = beat * 8;
+  const head = inner.x + inner.w * 0.75;
+  const pxPerSec = inner.w / span;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  for (let b = Math.floor((info.t - span * 0.75) / beat); b * beat <= info.t + span * 0.25; b++) {
+    const x = head + (b * beat - info.t) * pxPerSec;
+    if (x < inner.x || x > inner.x + inner.w || b < 0) continue;
+    ctx.strokeStyle = b % 4 === 0 ? 'rgba(57, 255, 136, 0.22)' : 'rgba(57, 255, 136, 0.07)';
+    ctx.lineWidth = Math.max(1, r.h * (b % 4 === 0 ? 0.012 : 0.006));
+    ctx.beginPath();
+    ctx.moveTo(x, inner.y);
+    ctx.lineTo(x, inner.y + inner.h);
+    ctx.stroke();
+  }
+  const cols = Math.max(32, Math.round(inner.w / Math.max(2, r.h * 0.02)));
+  const samples = Array.from({ length: cols + 1 }, (_, c) => {
+    const sec = info.t + ((inner.x + (c / cols) * inner.w - head) / pxPerSec);
+    return sec < 0 ? null : levelsAt(sec);
+  });
+  shown.forEach(({ l, i }, k) => {
+    const mid = inner.y + (k + 0.5) * laneH;
+    ctx.fillStyle = l.color;
+    ctx.font = `700 ${Math.min(laneH * 0.5, r.h * 0.12)}px ${SANS}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(glyphFor(l.id), r.x + pad * 1.2, mid);
+    // Mirrored envelope, dimmer ahead of the playhead.
+    for (const [from, to, alpha] of [
+      [0, Math.round(cols * 0.75), 0.9],
+      [Math.round(cols * 0.75), cols, 0.3],
+    ] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      for (let c = from; c <= to; c++) {
+        const v = samples[c]?.[i] ?? 0;
+        const x = inner.x + (c / cols) * inner.w;
+        if (c === from) ctx.moveTo(x, mid - v * laneH * 0.42);
+        else ctx.lineTo(x, mid - v * laneH * 0.42);
+      }
+      for (let c = to; c >= from; c--) ctx.lineTo(inner.x + (c / cols) * inner.w, mid + (samples[c]?.[i] ?? 0) * laneH * 0.42);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  });
+  ctx.strokeStyle = 'rgba(230, 242, 236, 0.75)';
+  ctx.lineWidth = Math.max(1, r.h * 0.012);
+  ctx.beginPath();
+  ctx.moveTo(head, inner.y);
+  ctx.lineTo(head, inner.y + inner.h);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Spectrum: log-frequency bars with falling peak caps. */
 export function drawSpectrum(ctx: Ctx, r: Rect, bands: readonly number[], peaks: readonly number[]): void {
   const n = bands.length;

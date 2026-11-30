@@ -4,6 +4,7 @@ import type { Wavetable } from './types.js';
 import { cube, icosphere, mushroom, pyramid, star, torus } from './primitives.js';
 import type { Mesh } from './types.js';
 import { lissajous } from './lissajous.js';
+import { spiral } from './spiral.js';
 import { meshToOsci, type OsciStats } from './pipeline.js';
 import { samplesPerCycle } from './resample.js';
 import { now } from '../time.js';
@@ -26,6 +27,11 @@ export function tableForShape(shape: Shape, sampleRate: number, freqHz: number, 
     const n = samplesPerCycle(sampleRate, freqHz);
     const table = lissajous(n, shape.a, shape.b, shape.phase + angle * 0.25);
     return { table, stats: { edges: 0, jumps: 0, n, ms: now() - t0 } };
+  }
+  if (shape.kind === 'spiral') {
+    const t0 = now();
+    const n = samplesPerCycle(sampleRate, freqHz);
+    return { table: spiral(n, shape, angle), stats: { edges: 0, jumps: 0, n, ms: now() - t0 } };
   }
   const mesh = meshFor(shape.primitive, shape.subdivisions);
   // Curved solids read better with their back edges hidden.

@@ -21,9 +21,14 @@ describe('SegmentBuffer', () => {
     expect(buf.count).toBe(4);
     expect(buf.data[(4 - 1) * SEG_STRIDE + 2]).toBe(9);
   });
-  it('ignores NaN frames rather than poisoning the GPU buffer', () => {
+  it('a NaN frame lifts the pen: nothing is drawn across it and the GPU buffer stays finite', () => {
     const buf = new SegmentBuffer(8);
     buf.push(Float32Array.of(0, 0, 1, Number.NaN, 0, 1, 1, 1, 1), 3);
+    expect(buf.count).toBe(0);
+    buf.push(Float32Array.of(0.5, 0.5, 1, Number.NaN, Number.NaN, 1, 0.2, 0.2, 1, 0.3, 0.3, 1), 4);
+    expect(buf.count).toBe(2);
+    expect([...buf.data.subarray(0, 4)].map((v) => +v.toFixed(2))).toEqual([1, 1, 0.5, 0.5]);
+    expect([...buf.data.subarray(SEG_STRIDE, SEG_STRIDE + 4)].map((v) => +v.toFixed(2))).toEqual([0.2, 0.2, 0.3, 0.3]);
     for (const v of buf.data.subarray(0, buf.count * SEG_STRIDE)) expect(Number.isFinite(v)).toBe(true);
   });
 });

@@ -3,7 +3,8 @@ import { VIDEO_FORMATS, VIDEO_FORMAT_IDS, formatSize, type Overlays, type VideoF
 import { bus, callTool, useStore } from '../state/store';
 import { VideoComposer } from '../video/composer';
 import { exportVideo, type ExportProgress, type ExportResult } from '../video/encode';
-import { download, layersToMultichannel } from '../export/wav-export';
+import { download, fileStem, layersToMultichannel, scopeStillPng, scopeWav } from '../export/wav-export';
+import { useTrack } from '../audio/track';
 
 const setVideo = (patch: Partial<Omit<VideoSettings, 'overlays'>> & { overlays?: Partial<Overlays> }) => callTool('video_set', patch, 'ui');
 
@@ -57,6 +58,8 @@ function CommitText({ label, value, max, onCommit, placeholder }: { label: strin
 
 function Preview({ settings, paused }: { settings: VideoSettings; paused: boolean }) {
   const project = useStore((s) => s.project);
+  const trackName = useTrack((s) => s.info?.name);
+  const trackStart = useTrack((s) => s.exportStartSec);
   const host = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -99,7 +102,7 @@ function Preview({ settings, paused }: { settings: VideoSettings; paused: boolea
       cancelAnimationFrame(raf);
       composer?.dispose();
     };
-  }, [project, settings, paused]);
+  }, [project, settings, paused, trackName, trackStart]);
   const size = formatSize(settings.format, settings.resolution);
   return (
     <div className="preview-wrap">
@@ -131,6 +134,8 @@ export function ExportPage() {
   const abort = useRef<AbortController | null>(null);
   const size = formatSize(settings.format, settings.resolution);
   const busy = progress !== null;
+  const track = useTrack((s) => s.info);
+  const startSec = useTrack((s) => s.exportStartSec);
 
   const start = async () => {
     setErr(null);
@@ -193,6 +198,25 @@ export function ExportPage() {
             </span>
           </div>
         </Section>
+        {track && (
+          <Section title="Soundtrack">
+            <p className="small">
+              ♪ <b>{track.name}</b> <span className="dim">(your imported track; the shapes follow it)</span>
+            </p>
+            <label className="field">
+              <span>Start at (s)</span>
+              <input
+                type="number"
+                min={0}
+                max={Math.max(0, Math.floor(track.durationSec - 1))}
+                step={1}
+                value={startSec}
+                onChange={(e) => useTrack.setState({ exportStartSec: Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, track.durationSec - 1)) })}
+                aria-label="Start at"
+              />
+            </label>
+          </Section>
+        )}
         <Section title="Text">
           <CommitText label="Title" value={settings.title} max={80} placeholder={project.name} onCommit={(title) => setVideo({ title })} />
           <CommitText label="Artist" value={settings.artist} max={80} onCommit={(artist) => setVideo({ artist })} />
@@ -245,16 +269,35 @@ export function ExportPage() {
             {err}
           </p>
         )}
-        <Section title="Audio only">
-          <button
-            onClick={() => {
-              const { wav, manifest } = layersToMultichannel(project.layers);
-              download(wav, 'phosphor-multichannel.wav');
-              download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
-            }}
-          >
-            Multichannel XY WAV + layers.json
-          </button>
+        <Section title="Scope signal">
+          <p className="dim small" data-testid="scope-note">
+            {track
+              ? 'With an imported track the soundtrack is your track, which does not draw the picture. Remove the track to export a scope-true signal.'
+              : project.signal === 'scope'
+                ? 'Scope-true is on: the video soundtrack and this WAV are the one stereo signal (left = X, right = Y) that draws the scene. Played into an oscilloscope in XY mode it shows the same picture, in one colour.'
+                : 'Studio mix is on: the video uses the full synth mix, which does not draw the picture. The WAV below is still the scope-true signal.'}
+          </p>
+          <div className="row">
+            <button
+              onClick={() => download(scopeWav(project, settings.durationSec), `${fileStem(project.name)}-scope.wav`)}
+              disabled={project.layers.length === 0}
+              data-testid="export-scope-wav"
+            >
+              Scope WAV ({settings.durationSec} s, stereo XY)
+            </button>
+            <button onClick={() => download(scopeStillPng(project), `${fileStem(project.name)}-still.png`)} disabled={project.layers.length === 0} data-testid="export-still">
+              Still (PNG)
+            </button>
+            <button
+              onClick={() => {
+                const { wav, manifest } = layersToMultichannel(project.layers);
+                download(wav, 'phosphor-multichannel.wav');
+                download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
+              }}
+            >
+              Multichannel XY WAV + layers.json
+            </button>
+          </div>
         </Section>
       </div>
       <Preview settings={settings} paused={busy} />

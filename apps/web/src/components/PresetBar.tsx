@@ -1,7 +1,7 @@
 import { PRESETS } from '@phosphor/core';
 import { callTool, useStore } from '../state/store';
 
-const GENRE_GLYPH: Record<string, string> = { trance: '▲', acid: '◆', psytrance: '✿', techno: '■', phonk: '●' };
+const GENRE_GLYPH: Record<string, string> = { trance: '▲', acid: '◆', psytrance: '✿', techno: '■', phonk: '●', melodic: '◎' };
 
 /** Factory presets: one tap loads sound + visuals (undoable). */
 export function PresetBar() {

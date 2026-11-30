@@ -3,14 +3,21 @@ import { HEX_COLOR, STEM_COLORS } from '../color.js';
 import { VIDEO_FORMAT_IDS } from '../video/formats.js';
 
 /** Project file schema version (semver). Bump MAJOR on breaking changes. */
-export const SCHEMA_VERSION = '0.4.0';
+export const SCHEMA_VERSION = '0.5.0';
 
-export const LayerType = z.enum(['osci_mesh', 'lissajous', 'svg', 'image_trace', 'shader', 'video']);
+export const LayerType = z.enum(['osci_mesh', 'lissajous', 'spiral', 'svg', 'image_trace', 'shader', 'video']);
 export const FreqLock = z.enum(['note', 'stem_pitch', 'free']);
 export const HexColor = z.string().regex(HEX_COLOR, 'color must be lowercase #rrggbb');
 
 export const ShapeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('mesh'), primitive: z.enum(['cube', 'icosphere', 'mushroom', 'torus', 'pyramid', 'star']), subdivisions: z.number().int().min(0).max(3) }),
+  z.object({
+    kind: z.literal('spiral'),
+    turns: z.number().int().min(1).max(24),
+    arms: z.union([z.literal(1), z.literal(2)]),
+    lobes: z.number().int().min(0).max(12),
+    depth: z.number().min(0).max(1),
+  }),
   z.object({ kind: z.literal('lissajous'), a: z.number().int().min(1).max(16), b: z.number().int().min(1).max(16), phase: z.number() }),
 ]);
 
@@ -49,6 +56,14 @@ export const SynthSchema = z.object({
   /** Noise burst on each hit (hats, snares): visible as beam fuzz. */
   noise: z.number().min(0).max(1),
   level: z.number().min(0).max(1.5),
+  /** Added in 0.5.0 (sound only; the picture is unaffected). Sidechain-style pump on every beat. */
+  duck: z.number().min(0).max(1).default(0),
+  /** Ping-pong delay send, a dotted 8th long. */
+  delay: z.number().min(0).max(1).default(0),
+  /** Detuned unison for stereo width. */
+  detune: z.number().min(0).max(1).default(0),
+  /** Sine sub-oscillator an octave down. */
+  sub: z.number().min(0).max(1).default(0),
 });
 
 export const DEFAULT_SYNTH: Synth = {
@@ -66,6 +81,10 @@ export const DEFAULT_SYNTH: Synth = {
   pitchDecay: 0.05,
   noise: 0,
   level: 1,
+  duck: 0,
+  delay: 0,
+  detune: 0,
+  sub: 0,
 };
 
 /** How a layer is drawn in the scene, independent of how it sounds. */
@@ -145,6 +164,8 @@ export const DEFAULT_VIDEO: VideoSettings = {
 
 export const defaultVideo = (): VideoSettings => ({ ...DEFAULT_VIDEO, overlays: { ...DEFAULT_VIDEO.overlays } });
 
+export const SignalMode = z.enum(['scope', 'studio']);
+
 export const ProjectSchema = z.object({
   schemaVersion: z.string(),
   name: z.string().min(1).max(128),
@@ -155,6 +176,12 @@ export const ProjectSchema = z.object({
   stems: z.array(StemSchema).max(16),
   /** Added in 0.2.0; older files load with the defaults. */
   video: VideoSettingsSchema.default(() => defaultVideo()),
+  /**
+   * Added in 0.5.0. scope = one X/Y signal draws every layer in turn and is also the sound,
+   * so an exported WAV draws the same scene on a real oscilloscope. studio = each layer is
+   * drawn continuously and the sound is the full synth mix (not scope-correct).
+   */
+  signal: SignalMode.default('scope'),
 });
 
 export type Layer = z.infer<typeof LayerSchema>;
@@ -177,10 +204,11 @@ export const createProject = (name: string, bpm = 128): Project => ({
   layers: [],
   stems: [],
   video: defaultVideo(),
+  signal: 'scope',
 });
 
 export const defaultShape = (type: Layer['type']): Shape =>
-  type === 'lissajous' ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 } : { kind: 'mesh', primitive: 'cube', subdivisions: 0 };
+  type === 'spiral' ? { kind: 'spiral', turns: 6, arms: 2, lobes: 0, depth: 0 } : type === 'lissajous' ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 } : { kind: 'mesh', primitive: 'cube', subdivisions: 0 };
 
 /** Four stem layers in the stem palette: the Phase 0 demo and the Layers page default. */
 export function demoProject(): Project {

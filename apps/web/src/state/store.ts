@@ -12,9 +12,16 @@ import {
   type ToolOutput,
 } from '@phosphor/core';
 import { normalizeArgs, type Repair } from '@phosphor/mcp-server/normalize';
+import { renderScopeSignal } from '@phosphor/audio';
 
 export type PageId = 'import' | 'stems' | 'layers' | 'scene' | 'sequencer' | 'story' | 'render' | 'export';
 export const PAGES: readonly PageId[] = ['import', 'stems', 'layers', 'scene', 'sequencer', 'story', 'render', 'export'];
+
+/** The page named by the URL hash (#/export). Unknown or missing = layers. */
+export const pageFromHash = (): PageId => {
+  const h = (globalThis.location?.hash ?? '').replace('#/', '') as PageId;
+  return PAGES.includes(h) ? h : 'layers';
+};
 
 export type CallSource = 'ui' | 'assistant' | 'mcp' | 'webmcp';
 
@@ -43,7 +50,8 @@ export const useStore = create<UiState>(() => ({
   project: demoProject(),
   canUndo: false,
   canRedo: false,
-  page: 'layers',
+  // Start on the page in the URL, so a deep link never mounts (and tears down) the scope first.
+  page: pageFromHash(),
   selectedLayerId: 'layer_bass',
   calls: [],
 }));
@@ -70,7 +78,7 @@ export function callTool(name: string, rawArgs: unknown, source: CallSource, sco
   const { args, repairs } = schema && source !== 'ui' ? normalizeArgs(rawArgs, schema.inputSchema) : { args: rawArgs, repairs: [] };
   const record = { id: ++callSeq, source, name, args, repairs, at: Date.now() };
   try {
-    const output = scope.call({ bus }, name, args);
+    const output = scope.call({ bus, renderScope: renderScopeSignal }, name, args);
     if (source !== 'ui') useStore.setState((s) => ({ calls: [...s.calls.slice(-49), { ...record, output }] }));
     return output;
   } catch (err) {

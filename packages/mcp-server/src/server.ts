@@ -1,10 +1,11 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { CommandBus, coreTools, createRegistry, demoProject, memoryStore, TOOL_SCHEMA_VERSION, ToolError, type Registry, type ToolOutput } from '@phosphor/core';
+import { renderScopeSignal } from '@phosphor/audio';
 import { normalizeArgs, type Repair } from './normalize.js';
 import type { BridgeServer } from './bridge.js';
 
-export const SERVER_VERSION = '0.5.0';
+export const SERVER_VERSION = '0.6.0';
 
 const BRIDGE_TOOLS = [
   {
@@ -27,7 +28,10 @@ const BRIDGE_TOOLS = [
 const ok = (out: ToolOutput, repairs: Repair[]): CallToolResult => {
   const note = repairs.length ? `\n(repaired args: ${repairs.map((r) => r.path).join(', ')})` : '';
   return {
-    content: [{ type: 'text', text: `${out.summary}${note}\n${JSON.stringify(out.result)}` }],
+    content: [
+      { type: 'text', text: `${out.summary}${note}\n${JSON.stringify(out.result)}` },
+      ...(out.image ? [{ type: 'image' as const, data: out.image.base64, mimeType: out.image.mime }] : []),
+    ],
     structuredContent: { result: out.result as Record<string, unknown>, summary: out.summary, historyId: out.historyId ?? null },
   };
 };
@@ -80,7 +84,7 @@ export function createPhosphorServer(bridge: BridgeServer | null, registry: Regi
       if (!schema) return fail(new ToolError(`Unknown tool "${name}"`, name, [...schemas.keys()].join(', '), 'project_get_state({})'));
       const { args, repairs } = normalizeArgs(raw, schema.inputSchema);
       if (bridge?.status().paired) return ok(await bridge.call(name, args), repairs);
-      return ok(registry.call({ bus }, name, args), repairs);
+      return ok(registry.call({ bus, renderScope: renderScopeSignal }, name, args), repairs);
     } catch (err) {
       return fail(err);
     }

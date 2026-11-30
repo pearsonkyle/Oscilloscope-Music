@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PAGES, setPage, useStore, type PageId } from './state/store';
+import { PAGES, pageFromHash as fromHash, setPage, useStore, type PageId } from './state/store';
 import { LayersPage } from './pages/LayersPage';
 import { ImportPage, Placeholder } from './pages/ImportPage';
 import { registerWebMcp } from './webmcp';
@@ -40,10 +40,6 @@ function Page({ page }: { page: PageId }) {
   }
 }
 
-const fromHash = (): PageId => {
-  const h = location.hash.replace('#/', '') as PageId;
-  return PAGES.includes(h) ? h : 'layers';
-};
 
 export function App() {
   const page = useStore((s) => s.page);
@@ -65,6 +61,8 @@ export function App() {
   useEffect(() => {
     if (location.hash !== `#/${page}`) history.replaceState(null, '', `#/${page}`);
     registerWebMcp(page);
+    // On a phone the page tabs scroll sideways: keep the current one in view.
+    document.querySelector('.sitebar nav [aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }, [page]);
 
   return (
