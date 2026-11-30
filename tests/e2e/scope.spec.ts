@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Download } from '@playwright/test';
 import { open } from './open';
 
 test.describe('scope-true signal', () => {
@@ -125,5 +125,22 @@ test.describe('single-layer export', () => {
     expect(wav.suggestedFilename()).toBe('spiral-bloom-twin-spiral-scope.wav');
     const [png] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-still').click()]);
     expect(png.suggestedFilename()).toBe('spiral-bloom-twin-spiral-still.png');
+  });
+
+  test('Layers WAV holds one X/Y pair per layer, plus a manifest', async ({ page }) => {
+    await open(page, 'layers');
+    await page.getByTestId('preset-warehouse').click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const downloads: Download[] = [];
+    page.on('download', (d) => downloads.push(d));
+    await page.getByTestId('export-multichannel').click();
+    await expect.poll(() => downloads.length, { timeout: 30_000 }).toBe(2);
+    const wav = downloads.find((d) => d.suggestedFilename().endsWith('.wav'))!;
+    const json = downloads.find((d) => d.suggestedFilename().endsWith('.json'))!;
+    expect(wav.suggestedFilename()).toBe('warehouse-layers.wav');
+    const bytes = readFileSync(await wav.path());
+    expect(bytes.readUInt16LE(22)).toBe(8);
+    const manifest = JSON.parse(readFileSync(await json.path(), 'utf8')) as { layers: { name: string; channels: number[] }[] };
+    expect(manifest.layers.map((l) => l.channels)).toEqual([[0, 1], [2, 3], [4, 5], [6, 7]]);
   });
 });

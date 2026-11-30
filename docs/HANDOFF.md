@@ -163,3 +163,14 @@ GitHub Actions can't run on this account right now (the billing block). The same
   the level of what Play outputs (synth and track), preset stills re-rendered.
 - Not checkable here: how the retuned presets sound on speakers, and how real Suno tracks look as
   bands. `scripts/preset-stills.ts <dir>` renders stills of every preset for a quick look.
+
+## Update 2026-11-30 (v0.11.0): Sequencer and Scene pages (Phase 2)
+- Phase 2 in the kickoff plan ("v1") is: Scene Editor + true osci mode, sequencer/303/909 + packs,
+  Story Mode, MCP server, multichannel export. Story Mode and the MCP server shipped in v0.8.0;
+  true osci mode is v0.10.0 (the trace is the sound). This adds the Sequencer page, a first Scene
+  editor (drag handles on the scope, layouts) and fixes the multichannel export. Still open in
+  Phase 2: shape import for the Scene editor (SVG/OBJ), dedicated 303/909 voices and genre packs as
+  JSON (presets live in core today), and Meyda-style track features.
+- Checked here: unit tests for the pattern helpers and every seq_* tool (undo, errors), the
+  multichannel signals against the renderer, e2e for the roll (tap, undo, accent, transpose, text,
+  length, play, phone width) and the Layers WAV (8 channels, manifest).

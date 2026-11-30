@@ -9,6 +9,8 @@ import { useDeferred } from './components/deferred';
 // splitter (ONNX glue) and the assistant (markdown + DOMPurify).
 const exportComponent = () => import('./pages/ExportPage').then((m) => m.ExportPage);
 const storyComponent = () => import('./pages/StoryPage').then((m) => m.StoryPage);
+const sceneComponent = () => import('./pages/ScenePage').then((m) => m.ScenePage);
+const sequencerComponent = () => import('./pages/SequencerPage').then((m) => m.SequencerPage);
 const stemsComponent = () => import('./pages/StemsPage').then((m) => m.StemsPage);
 const loadAssistant = () => import('./assistant/AssistantWindow');
 const assistantComponent = () => loadAssistant().then((m) => m.AssistantWindow);
@@ -24,6 +26,8 @@ function Page({ page }: { page: PageId }) {
   const StemsPage = useDeferred(stemsComponent, page === 'stems');
   const ExportPage = useDeferred(exportComponent, page === 'export');
   const StoryPage = useDeferred(storyComponent, page === 'story');
+  const SequencerPage = useDeferred(sequencerComponent, page === 'sequencer');
+  const ScenePage = useDeferred(sceneComponent, page === 'scene');
   switch (page) {
     case 'layers':
       return <LayersPage />;
@@ -35,9 +39,10 @@ function Page({ page }: { page: PageId }) {
       return <ImportPage />;
     case 'story':
       return StoryPage ? <StoryPage /> : <p className="center-page dim">Loading…</p>;
-    case 'scene':
     case 'sequencer':
-      return <Placeholder title={LABEL[page]} phase="Phase 2" />;
+      return SequencerPage ? <SequencerPage /> : <p className="center-page dim">Loading…</p>;
+    case 'scene':
+      return ScenePage ? <ScenePage /> : <p className="center-page dim">Loading…</p>;
     default:
       return <Placeholder title={LABEL[page]} phase="Phase 1–3" />;
   }

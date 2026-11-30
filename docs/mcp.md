@@ -2,7 +2,7 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.9.0)
+## Tools (schema v0.10.0)
 
 Since v0.9.0 every layer's trace is its own sound (X = left, Y = right; ADR 0016). `picture` is `{x, y, scale, spin}`: `scale` is size and volume at once, `x`/`y` place the trace (a DC offset, not heard). `pulse` and `warp` were removed. With an imported track, each layer plots its band of the track and `scale` is that band's volume. `color`, `intensity`, `persistence` and `glow` are the screen only.
 
@@ -12,6 +12,11 @@ Since v0.9.0 every layer's trace is its own sound (X = left, Y = right; ADR 0016
 | `layer_add` | `type`, `stemId?`, `color?`, `name?` | ✓ |
 | `layer_update` | `layerId`, `patch{color,intensity,persistence,glow,freqHz,freqLock,visible,name,shape,seq,synth(partial),picture(partial)}` | ✓ |
 | `visual_match` | `layerId`, `k?` (1..9, default 3), `apply?` (default false), `lookId?` | ✓ (when `apply`) |
+| `seq_set_pattern` | `layerId`, `pattern` (e.g. `"A1 . A2~ C2> \| A1 . . ."`: note, `.` rest, `>` accent, `~` slide; 1-64 steps), `gate?` | ✓ |
+| `seq_set_step` | `layerId`, `step` (0-based), `note?` (`"E2"`, MIDI 12-108, or `null` = rest), `accent?`, `slide?` | ✓ |
+| `seq_transpose` | `layerId`, `semitones` (-24..24) | ✓ |
+| `seq_set_length` | `layerId`, `steps` (1-64; grow repeats, shrink cuts) | ✓ |
+| `scene_arrange` | `layout`: `frame` \| `grid` \| `row` \| `centre` (position and size only; size is volume) | ✓ |
 | `preset_list` | – | – |
 | `preset_load` | `presetId` (see `preset_list`) | ✓ |
 | `project_set_tempo` | `bpm`, `name?` | ✓ |

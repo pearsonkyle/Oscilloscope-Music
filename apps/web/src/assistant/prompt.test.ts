@@ -13,4 +13,9 @@ describe('assistant system prompt', () => {
     expect(s.startsWith(BASE_SYSTEM)).toBe(true);
     for (const t of ['visual_match', 'scope_still']) expect(s).toContain(t);
   });
+  it('tells the Layers page that the trace is the sound, and the Sequencer page its tools', () => {
+    expect(systemPrompt('layers')).toMatch(/trace is exactly its own sound/);
+    const s = systemPrompt('sequencer');
+    for (const t of ['seq_set_pattern', 'seq_set_step', 'seq_transpose', 'seq_set_length']) expect(s).toContain(t);
+  });
 });

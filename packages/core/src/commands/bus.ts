@@ -33,6 +33,10 @@ export class CommandBus {
   private readonly redoStack: HistoryEntry[] = [];
   private readonly listeners = new Set<() => void>();
   private seq = 0;
+  /** Open gesture (a drag): its changes merge into one history entry. 0 = none. */
+  private gesture = 0;
+  private gestureEntry: number | null = null;
+  private gestureSeq = 0;
 
   constructor(
     private readonly store: StateStore,
@@ -56,13 +60,37 @@ export class CommandBus {
   execute<R>(fn: (state: Project) => Mutation<R>): { result: R; historyId: number } {
     const before = this.store.get();
     const { label, state, result } = fn(before);
+    const last = this.undoStack.at(-1);
+    if (this.gesture && this.gestureEntry !== null && last?.id === this.gestureEntry) {
+      // Same drag: keep the state from before it started, move the end point.
+      this.store.set(state);
+      this.undoStack[this.undoStack.length - 1] = { ...last, after: state };
+      this.redoStack.length = 0;
+      this.emit();
+      return { result, historyId: last.id };
+    }
     const id = ++this.seq;
+    if (this.gesture) this.gestureEntry = id;
     this.store.set(state);
     this.undoStack.push({ id, label, before, after: state });
     if (this.undoStack.length > this.limit) this.undoStack.shift();
     this.redoStack.length = 0;
     this.emit();
     return { result, historyId: id };
+  }
+
+  /**
+   * Start a gesture (a slider or handle drag): every change until endGesture() is one undo
+   * step. Calling it again starts a new gesture.
+   */
+  beginGesture(): void {
+    this.gesture = ++this.gestureSeq;
+    this.gestureEntry = null;
+  }
+
+  endGesture(): void {
+    this.gesture = 0;
+    this.gestureEntry = null;
   }
 
   undo(): HistoryEntry | null {

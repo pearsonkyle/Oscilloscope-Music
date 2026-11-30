@@ -1,21 +1,5 @@
-import { composeStill, storyActive, storyLayersAt, tableForShape, type Layer, type Project } from '@phosphor/core';
-import { encodeWav, renderOffline, renderScopeSignal } from '@phosphor/audio';
-
-/** 2N-channel WAV (one XY pair per layer) + layers.json colour manifest. */
-export function layersToMultichannel(layers: readonly Layer[], seconds = 10, sampleRate = 48000): { wav: Blob; manifest: string } {
-  const channels: Float32Array[] = [];
-  for (const layer of layers) {
-    const { table } = tableForShape(layer.shape, sampleRate, layer.freqHz, 0);
-    const { left, right } = renderOffline({ table, freqHz: layer.freqHz, sampleRate, seconds });
-    channels.push(left, right);
-  }
-  const manifest = JSON.stringify(
-    { version: '0.1.0', sampleRate, layers: layers.map((l, i) => ({ id: l.id, name: l.name, color: l.color, channels: [2 * i, 2 * i + 1], zChannel: null })) },
-    null,
-    2,
-  );
-  return { wav: new Blob([encodeWav({ channels, sampleRate, format: 'float32' }) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' }), manifest };
-}
+import { composeStill, storyActive, storyLayersAt, type Layer, type Project } from '@phosphor/core';
+import { encodeWav, renderLayerSignals, renderScopeSignal } from '@phosphor/audio';
 
 const MAX_LAYERS = 4;
 
@@ -30,6 +14,28 @@ const soloIndex = (project: Project, layerId: string | null | undefined): number
   if (i < 0) throw new RangeError(`layer ${layerId} cannot be exported (only the first ${MAX_LAYERS} layers are drawn)`);
   return i;
 };
+
+/**
+ * One X/Y pair per layer (2N channels, 48 kHz float) plus a layers.json manifest: each pair is
+ * exactly what that layer draws and plays, with its pattern, synth, size, place and the story.
+ */
+export function layersToMultichannel(project: Project, seconds: number, sampleRate = 48000): { wav: Blob; manifest: string } {
+  const layers = project.layers.slice(0, MAX_LAYERS);
+  const layersAt = storyLayersFn(project);
+  const sig = renderLayerSignals(layers, { sampleRate, bpm: project.bpm, seconds: Math.min(600, Math.max(1, seconds)), ...(layersAt ? { layersAt } : {}) });
+  const manifest = JSON.stringify(
+    {
+      version: '0.2.0',
+      sampleRate,
+      bpm: project.bpm,
+      note: 'Each layer is an X/Y pair: X = its left channel, Y = its right. Silent stretches rest at the layer position.',
+      layers: layers.map((l, i) => ({ id: l.id, name: l.name, color: l.color, channels: [2 * i, 2 * i + 1], position: [l.picture.x, l.picture.y], size: l.picture.scale, zChannel: null })),
+    },
+    null,
+    2,
+  );
+  return { wav: new Blob([encodeWav({ channels: [...sig.channels], sampleRate, format: 'float32' }) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' }), manifest };
+}
 
 /**
  * The scope-true song as a stereo WAV (L = X, R = Y, 48 kHz / 24-bit, full scale, no
