@@ -56,3 +56,34 @@ export function notesInWindow(seq: Sequence, bpm: number, t0: number, t1: number
 
 /** Radians of one-turn-per-bar rotation at `seconds` into the song (4/4). */
 export const barAngle = (seconds: number, bpm: number): number => (seconds * bpm * 2 * Math.PI) / 240;
+
+const ASCII = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+/** Lowest and highest note a step can hold (C0..C8). */
+export const STEP_NOTE_MIN = 12;
+export const STEP_NOTE_MAX = 108;
+
+/** A MIDI note in pattern notation (sharps), e.g. 45 -> "A2". */
+export const patternNote = (n: number): string => `${ASCII[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
+
+/** Steps in the notation parsePattern reads, with a bar line every 16 steps. */
+export function formatPattern(steps: readonly Step[]): string {
+  return steps
+    .map((s, i) => `${i > 0 && i % 16 === 0 ? '| ' : ''}${s.n === null ? '.' : `${patternNote(s.n)}${s.a ? '>' : ''}${s.s ? '~' : ''}`}`)
+    .join(' ');
+}
+
+/** Every note moved by `semitones`. Throws when a note would leave C0..C8. */
+export function transposeSteps(steps: readonly Step[], semitones: number): Step[] {
+  return steps.map((s) => {
+    if (s.n === null) return { ...s };
+    const n = s.n + semitones;
+    if (n < STEP_NOTE_MIN || n > STEP_NOTE_MAX) throw new RangeError(`${patternNote(s.n)} moved ${semitones} semitones leaves the playable range C0..C8`);
+    return { ...s, n };
+  });
+}
+
+/** The pattern repeated to fill `length` steps, or cut to it. */
+export function resizeSteps(steps: readonly Step[], length: number): Step[] {
+  if (steps.length === 0) return Array.from({ length }, () => ({ n: null }));
+  return Array.from({ length }, (_, i) => ({ ...steps[i % steps.length]! }));
+}

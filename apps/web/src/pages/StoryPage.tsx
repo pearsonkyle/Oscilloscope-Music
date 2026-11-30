@@ -17,6 +17,7 @@ import { bus, callTool, useStore } from '../state/store';
 import { ScopeViewport, getScope } from '../components/ScopeViewport';
 import { glyphFor } from '../components/glyphs';
 import { getTrack, useTrack } from '../audio/track';
+import { Slider } from '../components/Slider';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const ROLE_LABEL: Record<ArcRole, string> = {
@@ -254,11 +255,11 @@ function LayerRow({ layer, state, sectionId }: { layer: Layer; state: SectionLay
       </label>
       <label className="mini">
         <span className="dim small">bright</span>
-        <input type="range" min={0} max={2} step={0.05} value={intensity} onChange={(e) => set({ intensity: Number(e.target.value) })} aria-label={`${layer.name} brightness`} disabled={!visible} />
+        <Slider  min={0} max={2} step={0.05} value={intensity} onChange={(e) => set({ intensity: Number(e.target.value) })} aria-label={`${layer.name} brightness`} disabled={!visible} />
       </label>
       <label className="mini">
         <span className="dim small">size</span>
-        <input type="range" min={0.05} max={1} step={0.01} value={scale} onChange={(e) => set({ picture: { scale: Number(e.target.value) } })} aria-label={`${layer.name} size`} disabled={!visible} />
+        <Slider  min={0.05} max={1} step={0.01} value={scale} onChange={(e) => set({ picture: { scale: Number(e.target.value) } })} aria-label={`${layer.name} size`} disabled={!visible} />
       </label>
     </div>
   );
@@ -330,7 +331,7 @@ function SectionCard({ section, index, onPlay, onSelect }: { section: Section; i
       </label>
       <label className="field">
         <span>energy</span>
-        <input type="range" min={0} max={1} step={0.05} value={section.energy} onChange={(e) => patch({ energy: Number(e.target.value) })} aria-label="Energy" data-testid="section-energy" />
+        <Slider  min={0} max={1} step={0.05} value={section.energy} onChange={(e) => patch({ energy: Number(e.target.value) })} aria-label="Energy" data-testid="section-energy" />
       </label>
       <label className="field">
         <span>enter</span>

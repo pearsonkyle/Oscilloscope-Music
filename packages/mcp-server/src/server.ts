@@ -5,7 +5,7 @@ import { renderScopeSignal } from '@phosphor/audio';
 import { normalizeArgs, type Repair } from './normalize.js';
 import type { BridgeServer } from './bridge.js';
 
-export const SERVER_VERSION = '0.10.0';
+export const SERVER_VERSION = '0.11.0';
 
 const BRIDGE_TOOLS = [
   {

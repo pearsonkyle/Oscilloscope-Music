@@ -304,12 +304,15 @@ export function ExportPage() {
             </button>
             <button
               onClick={() => {
-                const { wav, manifest } = layersToMultichannel(project.layers);
-                download(wav, 'phosphor-multichannel.wav');
-                download(new Blob([manifest], { type: 'application/json' }), 'layers.json');
+                const { wav, manifest } = layersToMultichannel(project, settings.durationSec);
+                download(wav, `${fileStem(project.name)}-layers.wav`);
+                download(new Blob([manifest], { type: 'application/json' }), `${fileStem(project.name)}-layers.json`);
               }}
+              disabled={project.layers.length === 0}
+              title="One X/Y pair per layer: each pair is exactly what that layer draws and plays"
+              data-testid="export-multichannel"
             >
-              Multichannel XY WAV + layers.json
+              Layers WAV ({settings.durationSec} s, one XY pair each) + layers.json
             </button>
           </div>
         </Section>

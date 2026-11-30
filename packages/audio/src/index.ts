@@ -10,3 +10,4 @@ export * from './analysis.js';
 export * from './scope-mux.js';
 export * from './scope-signal.js';
 export * from './bands.js';
+export * from './layer-signals.js';

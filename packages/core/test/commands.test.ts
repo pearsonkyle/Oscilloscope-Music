@@ -131,3 +131,33 @@ describe('pairing token', () => {
     expect(makePairingToken((a) => a.fill(0))).toBe('AAAA-AAAA-AAAA');
   });
 });
+
+describe('gestures (one undo step per drag)', () => {
+  it('every change inside a gesture becomes one history entry; undo returns to before the drag', () => {
+    const { bus, registry, ctx } = setup();
+    const before = bus.state;
+    const n = bus.history.length;
+    bus.beginGesture();
+    for (const scale of [0.9, 0.8, 0.7, 0.6]) registry.call(ctx, 'layer_update', { layerId: 'layer_bass', patch: { picture: { scale } } });
+    bus.endGesture();
+    expect(bus.history.length).toBe(n + 1);
+    expect(bus.state.layers.find((l) => l.id === 'layer_bass')!.picture.scale).toBe(0.6);
+    bus.undo();
+    expect(bus.state).toBe(before);
+    bus.redo();
+    expect(bus.state.layers.find((l) => l.id === 'layer_bass')!.picture.scale).toBe(0.6);
+  });
+  it('changes outside a gesture stay separate, and a new gesture starts a new entry', () => {
+    const { bus, registry, ctx } = setup();
+    const n = bus.history.length;
+    registry.call(ctx, 'layer_update', { layerId: 'layer_bass', patch: { intensity: 0.5 } });
+    registry.call(ctx, 'layer_update', { layerId: 'layer_bass', patch: { intensity: 0.6 } });
+    bus.beginGesture();
+    registry.call(ctx, 'layer_update', { layerId: 'layer_bass', patch: { intensity: 0.7 } });
+    bus.endGesture();
+    bus.beginGesture();
+    registry.call(ctx, 'layer_update', { layerId: 'layer_bass', patch: { intensity: 0.8 } });
+    bus.endGesture();
+    expect(bus.history.length).toBe(n + 4);
+  });
+});

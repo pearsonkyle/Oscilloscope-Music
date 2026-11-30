@@ -2,6 +2,19 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.11.0 — 2026-11-30
+
+### Added
+- **Sequencer page** (Phase 2): a piano roll per layer. Tap a cell to place or clear a note, switch to accent or slide mode to flag steps, change the length (8-64 steps), transpose by a semitone or an octave, set the gate, or type the pattern as text. The synth and size controls sit beside it, and a playhead follows the song. Every note is heard and redraws the shape at its pitch.
+- **Scene page** (Phase 2): every layer has a handle on the scope. Drag its centre to move it, drag the knob on its ring to resize it (size is volume, so you hear it). Layouts: frame, grid, row, centre.
+- Tools (schema 0.10.0): `seq_set_pattern`, `seq_set_step`, `seq_transpose`, `seq_set_length` (Sequencer page) and `scene_arrange` (Scene page), for the assistant, WebMCP and MCP.
+
+### Changed
+- A slider or handle drag is one undo step (the command bus merges a gesture's changes), instead of one step per pixel.
+
+### Fixed
+- The multichannel export ("Layers WAV") now holds each layer's real trace (pattern, synth, size, place, story) instead of a plain drone of its shape. It follows the export length and is named after the project.
+
 ## 0.10.0 — 2026-11-30
 
 ### Changed

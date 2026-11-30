@@ -1,5 +1,6 @@
 import { noteName, parsePattern, type Layer, type Picture, type Synth } from '@phosphor/core';
 import { callTool } from '../state/store';
+import { Slider } from './Slider';
 
 type Knob = {
   key: keyof Synth;
@@ -64,7 +65,7 @@ export function SynthPanel({ layer }: { layer: Layer }) {
       {PICTURE.map((k) => (
         <label key={k.key} className="field">
           <span>{k.label}</span>
-          <input type="range" min={k.min} max={k.max} step={k.step} value={layer.picture[k.key]} onChange={(e) => setPicture(layer, k.key, Number(e.target.value))} aria-label={k.label} />
+          <Slider  min={k.min} max={k.max} step={k.step} value={layer.picture[k.key]} onChange={(e) => setPicture(layer, k.key, Number(e.target.value))} aria-label={k.label} />
         </label>
       ))}
       <p className="dim small">Size is loudness. Spin turns the shape, which changes its waveform. Position moves it without changing the sound.</p>
@@ -112,7 +113,7 @@ export function SynthPanel({ layer }: { layer: Layer }) {
       {KNOBS.map((k) => (
         <label key={k.key} className="field">
           <span>{k.label}</span>
-          <input type="range" min={k.min} max={k.max} step={k.step} value={layer.synth[k.key]} onChange={(e) => setSynth(layer, k.key, Number(e.target.value))} aria-label={k.label} />
+          <Slider  min={k.min} max={k.max} step={k.step} value={layer.synth[k.key]} onChange={(e) => setSynth(layer, k.key, Number(e.target.value))} aria-label={k.label} />
         </label>
       ))}
     </div>

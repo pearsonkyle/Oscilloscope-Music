@@ -18,6 +18,7 @@ import { SynthPanel } from '../components/SynthPanel';
 import { LookSuggest } from '../components/LookSuggest';
 import { download, fileStem, scopeStillPng, scopeWav } from '../export/wav-export';
 import { removeTrack, useTrack } from '../audio/track';
+import { Slider } from '../components/Slider';
 
 function LayerList() {
   const layers = useStore((s) => s.project.layers);
@@ -57,7 +58,7 @@ function TrackLayerPanel({ layer, index }: { layer: Layer; index: number }) {
   const knob = (key: 'scale' | 'x' | 'y', label: string, min: number, max: number) => (
     <label className="field">
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={0.01} value={layer.picture[key]} onChange={(e) => set(key, Number(e.target.value))} aria-label={label} />
+      <Slider  min={min} max={max} step={0.01} value={layer.picture[key]} onChange={(e) => set(key, Number(e.target.value))} aria-label={label} />
     </label>
   );
   return (
@@ -82,7 +83,7 @@ function Inspector() {
   const slider = (key: 'intensity' | 'persistence' | 'glow', min: number, max: number, step: number) => (
     <label className="field">
       <span>{key}</span>
-      <input type="range" min={min} max={max} step={step} value={layer[key]} onChange={(e) => update(layer.id, { [key]: Number(e.target.value) })} aria-label={key} />
+      <Slider  min={min} max={max} step={step} value={layer[key]} onChange={(e) => update(layer.id, { [key]: Number(e.target.value) })} aria-label={key} />
     </label>
   );
   return (
@@ -142,8 +143,8 @@ function Inspector() {
               return (
                 <label key={key} className="field">
                   <span>{key}</span>
-                  <input
-                    type="range"
+                  <Slider
+                    
                     min={min}
                     max={max}
                     step={1}
