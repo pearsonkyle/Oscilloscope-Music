@@ -1,4 +1,4 @@
-import { freqToNote, midiToFreq, type Layer, type Rect } from '@phosphor/core';
+import { freqToNote, midiToFreq, notesInWindow, type Layer, type Rect } from '@phosphor/core';
 import { glyphFor } from '../components/glyphs';
 
 /** Canvas 2D drawing for video overlays. Each function draws one element inside its rect. */
@@ -134,7 +134,8 @@ export function drawLegend(ctx: Ctx, r: Rect, layers: readonly Layer[]): void {
     ctx.fillStyle = l.color;
     ctx.fillText(glyphFor(l.id), x, cy);
     const gw = ctx.measureText(glyphFor(l.id)).width + size * 0.35;
-    const note = freqToNote(l.freqHz).name;
+    const first = l.seq?.steps.find((st) => st.n !== null)?.n;
+    const note = first !== undefined && first !== null ? freqToNote(midiToFreq(first)).name : freqToNote(l.freqHz).name;
     ctx.font = `500 ${size * 0.7}px ${MONO}`;
     const noteW = ctx.measureText(note).width + size * 0.6;
     ctx.font = `600 ${size * 0.8}px ${SANS}`;
@@ -151,43 +152,61 @@ export function drawLegend(ctx: Ctx, r: Rect, layers: readonly Layer[]): void {
 
 const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
 
+/** Kicks and noise hits read better as drum lanes than as pitches. */
+const isPercussive = (l: Layer): boolean => l.synth.noise >= 0.5 || l.synth.pitchDrop >= 12;
+const layerNotes = (l: Layer): number[] => (l.seq ? l.seq.steps.flatMap((s) => (s.n === null ? [] : [s.n])) : [freqToNote(l.freqHz).midi]);
+
 /**
- * Note roll: a scrolling piano roll. Rows are semitones around the layers' notes, the
- * playhead sits at 75% width, and the grid scrolls one beat line per beat (bars brighter).
+ * Note roll: a scrolling piano roll of the actual patterns. Pitched layers get semitone rows
+ * (black keys shaded, octaves labelled); kicks and noise hits get drum lanes at the bottom.
+ * The playhead sits at 75% width; notes ahead of it are dimmed; beats and bars scroll past.
  */
 export function drawNoteRoll(ctx: Ctx, r: Rect, layers: readonly Layer[], info: FrameInfo, level: readonly number[]): void {
   panel(ctx, r, r.h * 0.08);
   const shown = layers.map((l, i) => ({ l, i })).filter(({ l }) => l.visible);
-  const notes = shown.map(({ l }) => freqToNote(l.freqHz).midi);
-  const lo = Math.min(...notes, 60) - 3;
-  const hi = Math.max(...notes, lo + 12) + 3;
+  const drums = shown.filter(({ l }) => isPercussive(l));
+  const pitched = shown.filter(({ l }) => !isPercussive(l));
+  const notes = pitched.flatMap(({ l }) => layerNotes(l));
+  const lo = (notes.length ? Math.min(...notes) : 48) - 2;
+  const hi = Math.max(notes.length ? Math.max(...notes) : 60, lo + 10) + 2;
   const rows = hi - lo + 1;
   const pad = r.h * 0.08;
   const inner = { x: r.x + pad * 3.2, y: r.y + pad, w: r.w - pad * 4.2, h: r.h - pad * 2 };
-  const rowH = inner.h / rows;
+  const laneH = drums.length ? Math.min(inner.h * 0.14, inner.h / (4 + drums.length)) : 0;
+  const pitchH = inner.h - laneH * drums.length;
+  const rowH = pitchH / rows;
   const rowY = (midi: number) => inner.y + (hi - midi) * rowH;
+  const laneY = (k: number) => inner.y + pitchH + k * laneH;
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  // Key rows (black keys darker) and octave labels.
   for (let m = lo; m <= hi; m++) {
     ctx.fillStyle = BLACK_KEYS.has(((m % 12) + 12) % 12) ? 'rgba(0, 0, 0, 0.35)' : 'rgba(255, 255, 255, 0.015)';
     ctx.fillRect(inner.x, rowY(m), inner.w, rowH);
     if (m % 12 === 0) {
       ctx.fillStyle = DIM;
-      ctx.font = `500 ${Math.min(r.h * 0.09, Math.max(rowH * 0.9, r.h * 0.06))}px ${MONO}`;
+      ctx.font = `500 ${Math.min(r.h * 0.09, Math.max(rowH * 1.4, r.h * 0.06))}px ${MONO}`;
       ctx.textBaseline = 'middle';
       ctx.fillText(freqToNote(midiToFreq(m)).name, r.x + pad * 0.6, rowY(m) + rowH / 2);
     }
   }
-  // Beat grid: 4 bars visible behind the playhead, 1 ahead.
+  drums.forEach(({ l }, k) => {
+    ctx.fillStyle = k % 2 ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(inner.x, laneY(k), inner.w, laneH);
+    ctx.fillStyle = l.color;
+    ctx.font = `700 ${laneH * 0.7}px ${SANS}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(glyphFor(l.id), r.x + pad * 1.2, laneY(k) + laneH / 2);
+  });
+  // Beat grid: 2 bars behind the playhead, half a bar ahead.
   const beat = 60 / info.bpm;
-  const span = beat * 4 * 5;
+  const span = beat * 4 * 2;
   const head = inner.x + inner.w * 0.75;
   const pxPerSec = inner.w / span;
-  const first = Math.floor((info.t - span * 0.75) / beat);
-  for (let b = first; b * beat <= info.t + span * 0.25; b++) {
+  const t0 = info.t - span * 0.75;
+  const t1 = info.t + span * 0.25;
+  for (let b = Math.floor(t0 / beat); b * beat <= t1; b++) {
     const x = head + (b * beat - info.t) * pxPerSec;
     if (x < inner.x || x > inner.x + inner.w) continue;
     ctx.strokeStyle = b % 4 === 0 ? 'rgba(57, 255, 136, 0.22)' : 'rgba(57, 255, 136, 0.07)';
@@ -197,32 +216,39 @@ export function drawNoteRoll(ctx: Ctx, r: Rect, layers: readonly Layer[], info: 
     ctx.lineTo(x, inner.y + inner.h);
     ctx.stroke();
   }
-  // Notes: one bar per layer from the start of the video to the playhead (sustained),
-  // with the glyph riding the playhead. Brightness follows the layer's level, smoothly.
-  // Layers on the same note share the row in thinner stacked bars, so none is hidden.
-  const sameNote = (k: number) => notes.filter((n) => n === notes[k]).length;
-  const slot = (k: number) => notes.slice(0, k).filter((n) => n === notes[k]).length;
-  for (const [k, { l, i }] of shown.entries()) {
-    const share = sameNote(k);
-    const barH = (rowH * 0.8) / share;
-    const y = rowY(notes[k]!) + rowH * 0.1 + slot(k) * barH;
-    const x0 = Math.max(inner.x, head - info.t * pxPerSec);
-    const a = 0.45 + 0.55 * (level[i] ?? 1);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = l.color;
-    ctx.shadowColor = l.color;
-    ctx.shadowBlur = rowH * 0.8;
-    ctx.beginPath();
-    ctx.roundRect(x0, y, head - x0, barH * 0.85, barH * 0.4);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 1;
-    ctx.font = `700 ${Math.max(barH * 1.3, r.h * 0.05)}px ${SANS}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(glyphFor(l.id), head + rowH * 0.4 + slot(k) * r.h * 0.05, y + barH * 0.42);
-  }
+  const xAt = (sec: number) => head + (sec - info.t) * pxPerSec;
+  const drawNotes = (l: Layer, i: number, yFor: (n: number) => number, h: number) => {
+    if (!l.seq) {
+      // Drone: one sustained bar.
+      const x0 = Math.max(inner.x, xAt(0));
+      ctx.globalAlpha = 0.45 + 0.55 * (level[i] ?? 1);
+      ctx.fillStyle = l.color;
+      ctx.beginPath();
+      ctx.roundRect(x0, yFor(freqToNote(l.freqHz).midi), head - x0, h, h * 0.4);
+      ctx.fill();
+      return;
+    }
+    for (const note of notesInWindow(l.seq, info.bpm, t0 - 1, t1)) {
+      const x0 = Math.max(inner.x, xAt(note.start));
+      const x1 = Math.min(inner.x + inner.w, xAt(note.start + note.dur));
+      if (x1 <= inner.x || x0 >= inner.x + inner.w) continue;
+      const playing = note.start <= info.t && info.t < note.start + note.dur;
+      ctx.globalAlpha = note.start > info.t ? 0.3 : playing ? 1 : note.accent ? 0.95 : 0.7;
+      ctx.fillStyle = l.color;
+      ctx.shadowColor = l.color;
+      ctx.shadowBlur = playing ? h * 1.5 : 0;
+      ctx.beginPath();
+      ctx.roundRect(x0, yFor(note.n), Math.max(2, x1 - x0), h, Math.min(h * 0.4, (x1 - x0) / 2));
+      ctx.fill();
+      if (note.accent) ctx.fillRect(x0, yFor(note.n) - h * 0.35, Math.max(2, x1 - x0), Math.max(1, h * 0.18));
+      ctx.shadowBlur = 0;
+    }
+  };
+  pitched.forEach(({ l, i }) => drawNotes(l, i, (n) => rowY(n) + rowH * 0.1, Math.max(2, rowH * 0.8)));
+  drums.forEach(({ l, i }, k) => drawNotes(l, i, () => laneY(k) + laneH * 0.2, laneH * 0.6));
+  ctx.globalAlpha = 1;
   // Playhead.
-  ctx.strokeStyle = 'rgba(230, 242, 236, 0.7)';
+  ctx.strokeStyle = 'rgba(230, 242, 236, 0.75)';
   ctx.lineWidth = Math.max(1, r.h * 0.012);
   ctx.beginPath();
   ctx.moveTo(head, inner.y);

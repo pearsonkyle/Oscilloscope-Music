@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HexColor, FreqLock, LayerType, defaultShape, ShapeSchema, type Layer, type Project } from '../project/schema.js';
+import { HexColor, FreqLock, LayerType, defaultShape, ShapeSchema, SequenceSchema, SynthSchema, PictureSchema, DEFAULT_SYNTH, DEFAULT_PICTURE, type Layer, type Project } from '../project/schema.js';
 import { PHOSPHOR_GREEN } from '../color.js';
 import { defineTool, exampleCall, ToolError } from './registry.js';
 
@@ -14,8 +14,10 @@ const LayerPatch = z
     freqLock: FreqLock,
     visible: z.boolean(),
     shape: ShapeSchema,
+    seq: SequenceSchema.nullable(),
   })
   .partial()
+  .extend({ synth: SynthSchema.partial().strict().optional(), picture: PictureSchema.partial().strict().optional() })
   .strict();
 
 export type LayerPatch = z.infer<typeof LayerPatch>;
@@ -57,6 +59,9 @@ export const layerAdd = defineTool({
         freqLock: 'free',
         visible: true,
         shape: defaultShape(args.type),
+        seq: null,
+        synth: { ...DEFAULT_SYNTH },
+        picture: { ...DEFAULT_PICTURE },
       };
       return { label: `layer_add ${id}`, state: { ...s, nextId: s.nextId + 1, layers: [...s.layers, layer] }, result: layer };
     });
@@ -66,7 +71,7 @@ export const layerAdd = defineTool({
 
 export const layerUpdate = defineTool({
   name: 'layer_update',
-  description: 'Change a layer: color, intensity, persistence (s), glow, freqHz, freqLock, visible, name, shape.',
+  description: 'Change a layer: color, intensity, persistence (s), glow, freqHz, freqLock, visible, name, shape, seq {steps:[{n: midi|null, a?: accent, s?: slide}], gate}, synth {cutoff, resonance, envMod, decay, accent, glide, drive, pitchDrop, noise, level, ...} (partial), picture {x, y, scale, pulse, warp, spin} (partial: where and how the shape is drawn).',
   input: z.object({ layerId: z.string().min(1), patch: LayerPatch }).strict(),
   mutating: true,
   example: { layerId: 'layer_bass', patch: { color: '#00d8ff', persistence: 0.5 } },
@@ -76,7 +81,7 @@ export const layerUpdate = defineTool({
     const keys = Object.keys(patch);
     if (keys.length === 0) throw new ToolError('patch is empty', patch, 'at least one field to change', ex);
     const { result, historyId } = bus.execute((s) => {
-      const layers = s.layers.map((l) => (l.id === layerId ? { ...l, ...patch } : l));
+      const layers = s.layers.map((l) => (l.id === layerId ? { ...l, ...patch, synth: { ...l.synth, ...patch.synth }, picture: { ...l.picture, ...patch.picture } } : l));
       return { label: `layer_update ${layerId} ${keys.join(',')}`, state: { ...s, layers }, result: layers.find((l) => l.id === layerId)! };
     });
     return { result: { layer: result }, summary: `Updated ${layerId}: ${keys.map((k) => `${k}=${JSON.stringify(patch[k as keyof LayerPatch])}`).join(', ')}`, historyId };

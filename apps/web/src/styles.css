@@ -45,7 +45,7 @@ input[type='text'], input[type='password'], input[type='number'], select, textar
 .page { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .transport, .panel, .lanes, .center-page { min-width: 0; }
 
-.layers-page { display: grid; grid-template-columns: 220px 1fr 260px; grid-template-rows: 1fr auto; flex: 1; min-height: 0; }
+.layers-page { display: grid; grid-template-columns: 220px 1fr 280px; grid-template-rows: auto 1fr auto; flex: 1; min-height: 0; }
 .panel { background: var(--bg-1); border-right: 1px solid var(--line); padding: 12px; overflow: auto; }
 .panel.right { border-right: none; border-left: 1px solid var(--line); }
 .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin: 0 0 8px; }
@@ -110,6 +110,7 @@ pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; 
   /* Scope first, then the layer list as a row of chips, then inspector and transport. */
   .layers-page { display: flex; flex-direction: column; }
   .layers-page .viewport { order: 0; width: 100%; aspect-ratio: 1 / 1; max-height: 70dvh; flex: none; }
+  .layers-page .preset-bar { order: 1; }
   .layers-page .panel:not(.right) { order: 1; display: flex; gap: 6px; overflow-x: auto; padding: 8px; align-items: center; }
   .layers-page .panel:not(.right) h2, .layers-page .panel:not(.right) p { display: none; }
   .layers-page .layer-item { width: auto; flex: none; margin: 0; }
@@ -135,6 +136,8 @@ pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; 
   button, select, input[type='text'], input[type='password'], input[type='number'] { min-height: 44px; }
   button { padding: 8px 12px; }
   .sitebar nav button { min-width: 44px; }
+  .steps .step { padding: 0; }
+  .preset-card { min-height: 52px; }
   input[type='checkbox'] { width: 24px; height: 24px; }
   input[type='color'] { width: 56px; height: 44px; }
   .field { grid-template-columns: 100px 1fr; min-height: 44px; }
@@ -180,3 +183,20 @@ pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; 
   /* Leave room for the floating Ask button below the last control. */
   .export-page, .center-page { padding-bottom: 88px; }
 }
+
+/* Preset bar */
+.preset-bar { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.preset-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); flex: none; }
+.preset-card { flex: none; display: flex; gap: 8px; align-items: center; text-align: left; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-0); color: var(--text); }
+.preset-card[aria-pressed='true'] { border-color: var(--phosphor); box-shadow: 0 0 0 1px var(--phosphor) inset; }
+.preset-glyph { color: var(--phosphor); font-size: 18px; }
+.preset-text { display: flex; flex-direction: column; line-height: 1.2; }
+/* Synth panel */
+.synth-panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin: 14px 0 6px; }
+.steps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.step { padding: 0; min-height: 26px; font: 600 10px var(--font-mono); border-radius: 4px; border: 1px solid var(--line); background: var(--bg-0); color: var(--text); }
+.step.beat { border-color: #2c3d48; }
+.step.rest { color: var(--text-dim); }
+.step:not(.rest) { background: rgb(57 255 136 / 0.14); border-color: rgb(57 255 136 / 0.5); }
+.step.accent { box-shadow: inset 0 -3px 0 var(--drums); }
+.step.slide { border-right: 3px solid var(--bass); }

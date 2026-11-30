@@ -2,13 +2,15 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.2.0)
+## Tools (schema v0.4.0)
 
 | Tool | Args | Undoable |
 |---|---|---|
 | `project_get_state` | `include?: ("layers"\|"story"\|"stems")[]` | – |
 | `layer_add` | `type`, `stemId?`, `color?`, `name?` | ✓ |
-| `layer_update` | `layerId`, `patch{color,intensity,persistence,glow,freqHz,freqLock,visible,name,shape}` | ✓ |
+| `layer_update` | `layerId`, `patch{color,intensity,persistence,glow,freqHz,freqLock,visible,name,shape,seq,synth(partial),picture(partial)}` | ✓ |
+| `preset_list` | – | – |
+| `preset_load` | `presetId` (see `preset_list`) | ✓ |
 | `video_set` | any of `format` (`portrait_9x16`\|`feed_4x5`\|`square_1x1`\|`landscape_16x9`), `resolution` (720\|1080), `fps` (30\|60), `durationSec`, `title`, `artist`, `overlays{title,legend,noteRoll,spectrum,progress}` | ✓ |
 | `bridge_status` | – | – |
 | `bridge_pair` | `token` | – |

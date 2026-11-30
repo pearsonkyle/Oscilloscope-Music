@@ -1,5 +1,5 @@
 import { tableForShape, type Layer, type OsciStats } from '@phosphor/core';
-import { createRing, type OsciMessage, type Ring } from '@phosphor/audio';
+import { createRing, type OsciMessage, type OutputMode, type Ring } from '@phosphor/audio';
 import workletUrl from '@phosphor/audio/worklets/osci-synth?worker&url';
 
 export const RING_CAPACITY = 16384;
@@ -52,17 +52,22 @@ export class OsciPlayer {
     if (this.gain) this.gain.gain.value = Math.max(0, Math.min(1, v));
   }
 
-  setOutput(mode: 'solo' | 'multiplex', solo: number): void {
+  setOutput(mode: OutputMode, solo: number): void {
     this.post({ type: 'output', mode, solo });
   }
 
-  /** Recompute layer wavetables (orbit angle animates meshes) and send them to the worklet. */
+  /** Tempo for sequenced layers; restart puts the song back at step 1. */
+  setTransport(bpm: number, restart = false): void {
+    this.post({ type: 'transport', bpm, restart });
+  }
+
+  /** Recompute layer wavetables and send them to the worklet. `angle` is the bar angle (one turn per bar). */
   updateLayers(layers: readonly Layer[], angle: number): void {
     this.lastStats = [];
     layers.slice(0, this.layerCount).forEach((layer, i) => {
-      const { table, stats } = tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle);
+      const { table, stats } = tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle * layer.picture.spin);
       this.lastStats.push(stats);
-      this.post({ type: 'voice', layer: i, freqHz: layer.freqHz, gain: layer.visible ? 1 : 0 });
+      this.post({ type: 'params', layer: i, seq: layer.seq, synth: layer.synth, picture: layer.picture, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0 });
       this.post({ type: 'table', layer: i, x: table.x, y: table.y, z: table.z });
     });
   }

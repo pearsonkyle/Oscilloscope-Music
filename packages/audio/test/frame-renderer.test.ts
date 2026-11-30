@@ -51,10 +51,25 @@ describe('FrameRenderer (video export audio + beam samples)', () => {
         prevR = rr;
       }
     }
-    expect(peak).toBeLessThanOrEqual(0.5001);
+    expect(peak).toBeLessThan(1);
     expect(peak).toBeGreaterThan(0.05);
     // Mesh layers jump between corners inside one cycle; the bound catches frame-boundary glitches.
     expect(maxStep).toBeLessThan(0.5);
+  });
+
+  it('preset layers are music: the mix pulses with the steps', async () => {
+    const { applyPreset, PRESETS } = await import('@phosphor/core');
+    const p = applyPreset(demoProject(), PRESETS.find((x) => x.id === 'night_hunter')!);
+    const r = new FrameRenderer(p.layers, { sampleRate: 48000, fps: 30, bpm: p.bpm });
+    const levels: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      const f = r.renderFrame(i);
+      let s = 0;
+      for (let k = 0; k < f.frames; k++) s += f.left[k]! ** 2;
+      levels.push(Math.sqrt(s / f.frames));
+    }
+    expect(Math.max(...levels)).toBeGreaterThan(0.1);
+    expect(Math.max(...levels) / Math.min(...levels)).toBeGreaterThan(1.5);
   });
 
   it('hidden layers are silent and draw nothing', () => {

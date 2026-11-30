@@ -14,6 +14,7 @@ export function ScopeViewport() {
   const [stats, setStats] = useState<ScopeStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const layers = useStore((s) => s.project.layers);
+  const bpm = useStore((s) => s.project.bpm);
 
   useEffect(() => {
     let disposed = false;
@@ -25,6 +26,7 @@ export function ScopeViewport() {
         if (disposed) return c.dispose();
         ctrl = shared = c;
         if (new URLSearchParams(location.search).has('debug')) (globalThis as unknown as { __phosphorScope?: ScopeController }).__phosphorScope = c;
+        c.setBpm(useStore.getState().project.bpm);
         c.setLayers(useStore.getState().project.layers);
         c.onStats = (s) => {
           const g = globalThis as unknown as { __phosphorFrames?: number };
@@ -55,6 +57,7 @@ export function ScopeViewport() {
   }, []);
 
   useEffect(() => shared?.setLayers(layers), [layers]);
+  useEffect(() => shared?.setBpm(bpm), [bpm]);
 
   return (
     <div className="viewport" data-testid="scope-viewport">

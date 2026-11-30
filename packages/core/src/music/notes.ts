@@ -16,4 +16,7 @@ export function freqToNote(freqHz: number, a4 = 440): Note {
   return { name: `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`, midi, cents };
 }
 
+/** MIDI note number to name, e.g. 69 → A4. */
+export const noteName = (midi: number): string => `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+
 export const midiToFreq = (midi: number, a4 = 440): number => a4 * Math.pow(2, (midi - 69) / 12);

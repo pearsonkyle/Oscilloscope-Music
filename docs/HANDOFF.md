@@ -98,3 +98,11 @@ GitHub Actions can't run on this account right now (the billing block). The same
   Esc to minimize); bottom sheet on phones.
 - To check on real hardware: export speed with a real GPU, AAC on Windows/macOS/Safari, and that
   Instagram/TikTok accept the MP4 as uploaded.
+
+## Update 2026-11-30 (v0.4.0): presets, sequencer, synth
+- Preset bar on the Layers page; press ▶ Play to hear the song. Five original presets, see
+  `presets/README.md`. ADR 0012 covers the sequencer and synth.
+- Rendered here: 8 s of each preset offline (peaks 0.85–0.94, no clipping), and 15 s preset
+  videos at 1080p (87–118 s each on the software GPU).
+- To check on real hardware: how the presets sound on speakers/headphones, live audio timing
+  against the picture, and CPU use of 4 filtered voices on a phone.

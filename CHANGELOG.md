@@ -2,6 +2,29 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.5.0 — 2026-11-30
+
+### Changed
+- **Coherent visuals.** Each layer now has a `picture`: position, size, pulse depth, warp and beat-locked spin, separate from its sound. Shapes are drawn clean by default (warp 0); warp lets the filter and drive bend the picture when wanted.
+- **Presets are composed scenes**: the kick is a ring framing the screen, the main voice is the centre subject, and accents sit above/below or flank it. Lower persistence for crisp lines.
+- Spin is locked to the bar (turns per bar), so motion loops with the music. Rings no longer drift into lines.
+- Inspector: Picture controls (position, size, pulse, warp, spin).
+- Project schema 0.4.0 (`picture` per layer; older files keep their look). Tool schema 0.4.0 (`layer_update` takes `picture`).
+
+## 0.4.0 — 2026-11-30
+
+### Added
+- **Presets** (bar above the Layers page; `preset_list` / `preset_load` tools): Dune Runner (trance), Night Hunter (acid techno), Mushroom Garden (psytrance), Warehouse (techno), Drift Cowbell (phonk). Original patterns; one tap loads sound and visuals, undoable.
+- **Step sequencer + synth voice** per layer: 16th-note patterns with accents and slides; envelope, resonant acid low-pass, env mod, glide, drive, kick pitch drop, noise hits. The same DSP runs live, in the silent preview and in video export. ADR 0012.
+- **New shapes**: mushroom, torus, pyramid, star.
+- Layers inspector: tap-to-toggle step pattern and sound knobs.
+- Video note roll draws the actual patterns (drum lanes for kicks and hats).
+
+### Changed
+- Play now plays the song: all layers mixed, soft-clipped. "Hear" picks the song, the selected layer, or multiplexed XY for a real scope.
+- Shapes pulse with their envelopes (a 30% floor keeps them on screen between notes).
+- Project schema 0.3.0 (`seq`, `synth` per layer; older files load as drones). Tool schema 0.3.0.
+
 ## 0.3.0 — 2026-11-30
 
 ### Added
