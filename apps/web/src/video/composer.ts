@@ -2,6 +2,7 @@ import { ScopeEngine, TIERS } from '@phosphor/engine';
 import { FrameRenderer, type RenderedFrame } from '@phosphor/audio';
 import { formatSize, frameCount, layoutFrame, spectrumBands, type FrameLayout, type Layer, type Project, type Size, type VideoSettings } from '@phosphor/core';
 import { getTrack, levelsFor, TRACK_SAMPLE_RATE, useTrack } from '../audio/track';
+import { storyLayersFn } from '../export/wav-export';
 import { drawBackground, drawGraticule, drawLegend, drawNoteRoll, drawTrackLanes, drawProgress, drawScopeFrame, drawSpectrum, drawTitle, type FrameInfo } from './overlays';
 
 const MAX_LAYERS = 4;
@@ -35,6 +36,8 @@ export class VideoComposer {
   private readonly bands = new Array<number>(BANDS).fill(0);
   private readonly peaks = new Array<number>(BANDS).fill(0);
   private next = 0;
+  /** The layers as the story shows them on the last frame (legend colors follow). */
+  private shownLayers: readonly Layer[] = [];
 
   private constructor(
     private readonly engine: ScopeEngine,
@@ -80,7 +83,9 @@ export class VideoComposer {
     const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
     const start = Math.round(useTrack.getState().exportStartSec * this.sampleRate);
     const follow = track ? { left: track.left, right: track.right, startSample: start, levelsAt: (sec: number) => levelsFor(track, this.layers, sec) } : undefined;
-    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow, scope: this.project.signal === 'scope', scopeGain: SCOPE_VIDEO_LEVEL });
+    // Video time 0 is the export start in the track (else the start of the song); the story runs on song time.
+    const layersAt = storyLayersFn(this.project, track ? start / this.sampleRate : 0);
+    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow, scope: this.project.signal === 'scope', scopeGain: SCOPE_VIDEO_LEVEL, ...(layersAt ? { layersAt } : {}) });
   }
 
   /** True once every frame has been drawn (the preview rewinds then). */
@@ -105,11 +110,18 @@ export class VideoComposer {
   step(): { index: number; audio: RenderedFrame } {
     const i = this.next++;
     const f = this.renderer.renderFrame(i);
+    if (f.layers !== this.layers) this.applyLook(f.layers);
     for (let li = 0; li < this.layers.length; li++) this.engine.pushSamples(li, f.xyz[li]!, f.frames);
     this.engine.render(1 / this.settings.fps);
     this.pushHistory(f);
     this.draw(i / this.settings.fps);
     return { index: i, audio: f };
+  }
+
+  /** Story Mode: each layer's look on this frame. */
+  private applyLook(layers: readonly Layer[]): void {
+    layers.forEach((l, i) => this.engine.setLayer(i, { color: l.color, intensity: l.intensity, persistence: l.persistence, glow: l.glow, visible: l.visible }));
+    this.shownLayers = layers;
   }
 
   private pushHistory(f: RenderedFrame): void {
@@ -137,7 +149,7 @@ export class VideoComposer {
     ctx.restore();
     drawScopeFrame(ctx, L.scope);
     if (L.title) drawTitle(ctx, L.title, s.title || this.project.name, s.artist, info);
-    if (L.legend) drawLegend(ctx, L.legend, this.layers);
+    if (L.legend) drawLegend(ctx, L.legend, this.shownLayers.length ? this.shownLayers : this.layers);
     const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
     if (L.noteRoll && track) {
       const start = useTrack.getState().exportStartSec;

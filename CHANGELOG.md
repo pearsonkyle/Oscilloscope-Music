@@ -2,6 +2,19 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.8.0 — 2026-11-30
+
+### Added
+- **Story Mode** (Story page). Arrange the song as sections (intro, build, drop, breakdown, drop 2, outro), each with a card: which layers are on screen, their brightness and size, the palette (full color, mono phosphor, rotate colors), how it enters (cut, morph over a bar, one flash-safe swell), a planned energy and a scene note. Start from the **classic arc** (128 bars, stretched to an imported track's length) or **detect sections** from an imported track (8/16/32-bar grid, first downbeat found from the kick). A strip with a playhead shows the arc; an energy lane compares planned energy with the track. **Play from here** starts any section. Story bible: title, theme and a motif per layer. ADR 0014.
+- The story plays everywhere: the live scope and preview, video export, Scope WAV and stills. Sections only change how layers look, so the scope WAV still draws what you see.
+- **Claude in the assistant.** ⚙ settings → Provider → Anthropic: your own key, stored only in this browser and sent only to api.anthropic.com. Default model `claude-opus-5-5`. If Claude declines a request for policy reasons, the API retries on its default fallback model.
+- **MCP over Streamable HTTP**: `--http <port>` serves `/mcp` on 127.0.0.1 with a bearer token, Host and Origin checks (docs/mcp.md).
+- Tools (schema 0.7.0): `story_template`, `story_detect_sections`, `story_set_sections`, `story_update_section`, `story_set_bible`, `story_set_timing`; `project_get_state` returns the story. The assistant gets Story page guidance for writing a story from a theme.
+
+### Changed
+- Project schema 0.6.0 (`story`; older files load with an empty story).
+- Each voice's gain is smoothed over 5 ms, so layers switched on or off never click.
+
 ## 0.7.0 — 2026-11-30
 
 ### Added

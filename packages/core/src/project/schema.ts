@@ -3,7 +3,7 @@ import { HEX_COLOR, STEM_COLORS } from '../color.js';
 import { VIDEO_FORMAT_IDS } from '../video/formats.js';
 
 /** Project file schema version (semver). Bump MAJOR on breaking changes. */
-export const SCHEMA_VERSION = '0.5.0';
+export const SCHEMA_VERSION = '0.6.0';
 
 export const LayerType = z.enum(['osci_mesh', 'lissajous', 'spiral', 'svg', 'image_trace', 'shader', 'video']);
 export const FreqLock = z.enum(['note', 'stem_pitch', 'free']);
@@ -164,6 +164,80 @@ export const DEFAULT_VIDEO: VideoSettings = {
 
 export const defaultVideo = (): VideoSettings => ({ ...DEFAULT_VIDEO, overlays: { ...DEFAULT_VIDEO.overlays } });
 
+
+/** Techno section roles, in the order a classic arc plays them. */
+export const ARC_ROLES = ['intro', 'build', 'drop', 'breakdown', 'drop2', 'outro'] as const;
+export const ArcRole = z.enum(ARC_ROLES);
+export type ArcRole = z.infer<typeof ArcRole>;
+
+/** What each section role does in the story. */
+export const NARRATIVE_ROLE: Record<ArcRole, string> = {
+  intro: 'exposition',
+  build: 'rising action',
+  drop: 'climax',
+  breakdown: 'reflection / twist',
+  drop2: 'transformed climax',
+  outro: 'resolution',
+};
+
+/** How one layer looks during a section. Anything left out keeps the layer's own value. */
+export const SectionLayerSchema = z
+  .object({
+    visible: z.boolean(),
+    intensity: z.number().min(0).max(2),
+    picture: PictureSchema.partial().strict(),
+  })
+  .partial()
+  .strict();
+
+export const TransitionKind = z.enum(['cut', 'morph', 'flash']);
+/** full = each layer's own color; mono = one phosphor green beam; rotate = colors pass along one layer. */
+export const PaletteKind = z.enum(['full', 'mono', 'rotate']);
+
+/** One story section: a run of bars with its own scene card. Sections play back to back from bar 0. */
+export const SectionSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().max(60),
+  role: ArcRole,
+  bars: z.number().int().min(1).max(512),
+  /** Planned visual energy, 0..1 (0.5 = the layers as set). Scales beam brightness. */
+  energy: z.number().min(0).max(1),
+  /** How the section enters: cut, morph (blend over a bar) or flash (one brief swell, flash-safe). */
+  transition: TransitionKind,
+  palette: PaletteKind,
+  /** Scene / story beat for this section (free text; the assistant writes these). */
+  note: z.string().max(600),
+  /** Per-layer states, keyed by layer id. */
+  layers: z.record(z.string().min(1).max(64), SectionLayerSchema),
+});
+
+/** A recurring motif: a layer that stands for something in the story. */
+export const MotifSchema = z.object({
+  layerId: z.string().min(1).max(64),
+  name: z.string().min(1).max(40),
+  meaning: z.string().max(200).default(''),
+});
+
+export const StorySchema = z.object({
+  /** Off = play the layers as set, ignoring the sections. */
+  enabled: z.boolean(),
+  title: z.string().max(80),
+  theme: z.string().max(400),
+  /** Song time of the first downbeat (bar 0), seconds. */
+  offsetSec: z.number().min(0).max(60),
+  sections: z.array(SectionSchema).max(48),
+  motifs: z.array(MotifSchema).max(8),
+});
+
+export type Section = z.infer<typeof SectionSchema>;
+export type SectionLayer = z.infer<typeof SectionLayerSchema>;
+export type Story = z.infer<typeof StorySchema>;
+export type Motif = z.infer<typeof MotifSchema>;
+export type TransitionKind = z.infer<typeof TransitionKind>;
+export type PaletteKind = z.infer<typeof PaletteKind>;
+
+export const emptyStory = (): Story => ({ enabled: true, title: '', theme: '', offsetSec: 0, sections: [], motifs: [] });
+
 export const SignalMode = z.enum(['scope', 'studio']);
 
 export const ProjectSchema = z.object({
@@ -182,6 +256,8 @@ export const ProjectSchema = z.object({
    * drawn continuously and the sound is the full synth mix (not scope-correct).
    */
   signal: SignalMode.default('studio'),
+  /** Added in 0.6.0: Story Mode sections, bible and motifs. */
+  story: StorySchema.default(() => emptyStory()),
 });
 
 export type Layer = z.infer<typeof LayerSchema>;
@@ -205,6 +281,7 @@ export const createProject = (name: string, bpm = 128): Project => ({
   stems: [],
   video: defaultVideo(),
   signal: 'studio',
+  story: emptyStory(),
 });
 
 export const defaultShape = (type: Layer['type']): Shape =>

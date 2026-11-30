@@ -29,7 +29,8 @@ export type OsciMessage =
   /** No SharedArrayBuffer (page not cross-origin isolated): post the picture back in chunks instead. */
   | { type: 'stream'; layers: number }
   | { type: 'output'; mode: OutputMode; solo: number }
-  | { type: 'transport'; bpm: number; restart: boolean };
+  /** restart = back to the start of the song, or to atSec when given (Story Mode seeks). */
+  | { type: 'transport'; bpm: number; restart: boolean; atSec?: number };
 
 const MAX_LAYERS = 8;
 const BLOCK = 128;
@@ -88,7 +89,7 @@ class OsciSynth extends AudioWorkletProcessor {
         break;
       case 'transport':
         this.transport.bpm = Math.min(400, Math.max(20, m.bpm));
-        if (m.restart) this.transport.sample = 0;
+        if (m.restart) this.transport.sample = Math.max(0, Math.round((m.atSec ?? 0) * sampleRate));
         break;
     }
   }

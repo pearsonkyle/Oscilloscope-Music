@@ -13,6 +13,7 @@ import {
 } from '@phosphor/core';
 import { normalizeArgs, type Repair } from '@phosphor/mcp-server/normalize';
 import { renderScopeSignal } from '@phosphor/audio';
+import { getTrack } from '../audio/track';
 
 export type PageId = 'import' | 'stems' | 'layers' | 'scene' | 'sequencer' | 'story' | 'render' | 'export';
 export const PAGES: readonly PageId[] = ['import', 'stems', 'layers', 'scene', 'sequencer', 'story', 'render', 'export'];
@@ -78,7 +79,7 @@ export function callTool(name: string, rawArgs: unknown, source: CallSource, sco
   const { args, repairs } = schema && source !== 'ui' ? normalizeArgs(rawArgs, schema.inputSchema) : { args: rawArgs, repairs: [] };
   const record = { id: ++callSeq, source, name, args, repairs, at: Date.now() };
   try {
-    const output = scope.call({ bus, renderScope: renderScopeSignal }, name, args);
+    const output = scope.call({ bus, renderScope: renderScopeSignal, track: () => getTrack()?.analysis ?? null }, name, args);
     if (source !== 'ui') useStore.setState((s) => ({ calls: [...s.calls.slice(-49), { ...record, output }] }));
     return output;
   } catch (err) {

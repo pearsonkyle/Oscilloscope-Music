@@ -16,6 +16,7 @@ export function ScopeViewport() {
   const layers = useStore((s) => s.project.layers);
   const bpm = useStore((s) => s.project.bpm);
   const signal = useStore((s) => s.project.signal);
+  const story = useStore((s) => s.project.story);
 
   useEffect(() => {
     let disposed = false;
@@ -29,6 +30,7 @@ export function ScopeViewport() {
         if (new URLSearchParams(location.search).has('debug')) (globalThis as unknown as { __phosphorScope?: ScopeController }).__phosphorScope = c;
         c.setBpm(useStore.getState().project.bpm);
         c.setSignal(useStore.getState().project.signal);
+        c.setStory(useStore.getState().project.story);
         c.setLayers(useStore.getState().project.layers);
         c.onStats = (s) => {
           const g = globalThis as unknown as { __phosphorFrames?: number };
@@ -61,6 +63,7 @@ export function ScopeViewport() {
   useEffect(() => shared?.setLayers(layers), [layers]);
   useEffect(() => shared?.setBpm(bpm), [bpm]);
   useEffect(() => shared?.setSignal(signal), [signal]);
+  useEffect(() => shared?.setStory(story), [story]);
 
   return (
     <div className="viewport" data-testid="scope-viewport">
@@ -78,7 +81,7 @@ export function ScopeViewport() {
         {error
           ? `renderer error: ${error}`
           : stats
-            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.track ? (stats.audio ? 'audio: track' : 'audio: track (stopped)') : stats.audio ? 'audio: live' : 'audio: preview'}  ${stats.scope ? 'scope-true' : stats.track ? 'follows track' : 'studio'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
+            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.track ? (stats.audio ? 'audio: track' : 'audio: track (stopped)') : stats.audio ? 'audio: live' : 'audio: preview'}  ${stats.scope ? 'scope-true' : stats.track ? 'follows track' : 'studio'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}${stats.section >= 0 && story.sections[stats.section] ? `\nstory: ${story.sections[stats.section]!.label || story.sections[stats.section]!.role}` : ''}`
             : 'starting renderer…'}
       </div>
     </div>

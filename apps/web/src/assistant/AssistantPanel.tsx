@@ -5,9 +5,11 @@ import { bridge } from '../bridge/client';
 import { getKey, loadSettings, saveSettings, setKey } from './keys';
 import { renderMarkdown } from './markdown';
 import { runOpenAiTurn, type ChatMessage, type ToolReply } from './openai';
+import { ANTHROPIC_DEFAULT_MODEL, runAnthropicTurn } from './anthropic';
+import type Anthropic from '@anthropic-ai/sdk';
 import { ToolCallCard } from './ToolCallCard';
+import { systemPrompt } from './prompt';
 
-const SYSTEM = `You are the PHOSPHOR studio assistant. You change the user's project only through the provided tools; every change is undoable. Keep replies short.`;
 
 const useBridge = () =>
   useSyncExternalStore(
@@ -61,8 +63,10 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
   const calls = useStore((s) => s.calls);
   const scope = useMemo(() => pageRegistry(page), [page]);
   const [settings, setSettings] = useState(loadSettings);
-  const [apiKey, setApiKey] = useState(() => getKey('openai') ?? '');
+  const [apiKey, setApiKey] = useState(() => getKey(loadSettings().provider) ?? '');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** Claude's own transcript (thinking and tool blocks kept whole); `messages` is what the panel shows. */
+  const [claudeHistory, setClaudeHistory] = useState<Anthropic.Beta.BetaMessageParam[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,11 +94,20 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
     setBusy(true);
     setError(null);
     try {
+      if (settings.provider === 'anthropic') {
+        const key = getKey('anthropic');
+        if (!key) throw new Error('Add your Anthropic API key in ⚙ settings first.');
+        const history: Anthropic.Beta.BetaMessageParam[] = [...claudeHistory, { role: 'user', content: text }];
+        const turn = await runAnthropicTurn({ apiKey: key, model: settings.model, system: systemPrompt(page), history, tools: scope.jsonSchemas(), runTool });
+        setClaudeHistory([...history, ...turn.added]);
+        setMessages([...next, { role: 'assistant', content: turn.text }]);
+        return;
+      }
       const added = await runOpenAiTurn({
         endpoint: settings.endpoint,
         model: settings.model,
         apiKey: getKey('openai'),
-        messages: [{ role: 'system', content: SYSTEM }, ...next],
+        messages: [{ role: 'system', content: systemPrompt(page) }, ...next],
         tools: scope.jsonSchemas(),
         runTool,
       });
@@ -109,7 +122,7 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
   const saveAll = () => {
     try {
       saveSettings(settings);
-      setKey('openai', apiKey);
+      setKey(settings.provider, apiKey);
       setShowSettings(false);
       setError(null);
     } catch (err) {
@@ -137,15 +150,35 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
       {showSettings && (
         <div className="settings">
           <label>
-            Endpoint (OpenAI-compatible) <input type="text" value={settings.endpoint} onChange={(e) => setSettings({ ...settings, endpoint: e.target.value })} />
+            Provider{' '}
+            <select
+              value={settings.provider}
+              onChange={(e) => {
+                const provider = e.target.value === 'anthropic' ? 'anthropic' : 'openai';
+                setSettings({ ...settings, provider, model: provider === 'anthropic' ? ANTHROPIC_DEFAULT_MODEL : settings.model === ANTHROPIC_DEFAULT_MODEL ? 'local-model' : settings.model });
+                setApiKey(getKey(provider) ?? '');
+              }}
+              aria-label="Provider"
+              data-testid="provider-select"
+            >
+              <option value="openai">OpenAI-compatible (OpenAI, LM Studio, Ollama…)</option>
+              <option value="anthropic">Anthropic (Claude)</option>
+            </select>
           </label>
+          {settings.provider === 'openai' && (
+            <label>
+              Endpoint (OpenAI-compatible) <input type="text" value={settings.endpoint} onChange={(e) => setSettings({ ...settings, endpoint: e.target.value })} />
+            </label>
+          )}
           <label>
             Model <input type="text" value={settings.model} onChange={(e) => setSettings({ ...settings, model: e.target.value })} />
           </label>
           <label>
-            API key 🔒 <input type="password" value={apiKey} autoComplete="off" onChange={(e) => setApiKey(e.target.value)} placeholder="optional for local servers" />
+            API key 🔒 <input type="password" value={apiKey} autoComplete="off" onChange={(e) => setApiKey(e.target.value)} placeholder={settings.provider === 'anthropic' ? 'sk-ant-…' : 'optional for local servers'} />
           </label>
-          <span className="dim">Stored only in this browser (localStorage). Sent only to the endpoint above, directly from your browser.</span>
+          <span className="dim">
+            Stored only in this browser (localStorage). Sent only to {settings.provider === 'anthropic' ? 'api.anthropic.com' : 'the endpoint above'}, directly from your browser.
+          </span>
           <button className="primary" onClick={saveAll}>
             Save
           </button>

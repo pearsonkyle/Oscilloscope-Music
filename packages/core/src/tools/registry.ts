@@ -2,16 +2,22 @@ import { z } from 'zod';
 import type { CommandBus } from '../commands/bus.js';
 import type { Layer } from '../project/schema.js';
 import type { ScopeSignalData } from '../scope/still.js';
+import type { BandEnvelopes } from '../story/detect.js';
 
 /** Tool schema version (semver). Breaking changes to any tool's input bump MAJOR. */
-export const TOOL_SCHEMA_VERSION = '0.6.0';
+export const TOOL_SCHEMA_VERSION = '0.7.0';
 
 /** Host capability: render the scope-true signal (the audio engine lives outside core). */
-export type ScopeRender = (layers: readonly Layer[], o: { sampleRate: number; bpm: number; seconds: number; startSec: number; solo?: number }) => ScopeSignalData;
+export type ScopeRender = (
+  layers: readonly Layer[],
+  o: { sampleRate: number; bpm: number; seconds: number; startSec: number; solo?: number; layersAt?: (seconds: number) => readonly Layer[] },
+) => ScopeSignalData;
 
 export interface ToolContext {
   readonly bus: CommandBus;
   readonly renderScope?: ScopeRender;
+  /** Host capability: band envelopes of the imported track (story_detect_sections), or null when none is loaded. */
+  readonly track?: () => BandEnvelopes | null;
 }
 
 export interface ToolImage {

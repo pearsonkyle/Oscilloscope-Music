@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SignalMode } from '../project/schema.js';
 import { toBase64 } from '../scope/png.js';
 import { composeStill } from '../scope/still.js';
+import { storyActive, storyLayersAt } from '../story/index.js';
 import { defineTool, exampleCall, ToolError } from './registry.js';
 
 const MAX_LAYERS = 4;
@@ -41,8 +42,10 @@ export const scopeStill = defineTool({
     const layers = s.layers.slice(0, MAX_LAYERS);
     const solo = layerId === undefined ? -1 : layers.findIndex((l) => l.id === layerId);
     if (layerId !== undefined && solo < 0) throw new ToolError(`No layer "${layerId}"`, layerId, `one of: ${layers.map((l) => l.id).join(', ')}`, exampleCall(scopeStill));
-    const sig = renderScope(layers, { sampleRate: 48000, bpm: s.bpm, seconds: windowMs / 1000, startSec: atSec, ...(solo >= 0 ? { solo } : {}) });
-    const still = composeStill(sig, { size, ...(color === 'layers' ? { colors: layers.map((l) => l.color) } : {}) });
+    const layersAt = storyActive(s.story) ? (sec: number) => storyLayersAt(s, sec).layers.slice(0, MAX_LAYERS) : undefined;
+    const sig = renderScope(layers, { sampleRate: 48000, bpm: s.bpm, seconds: windowMs / 1000, startSec: atSec, ...(solo >= 0 ? { solo } : {}), ...(layersAt ? { layersAt } : {}) });
+    const shown = layersAt ? layersAt(atSec) : layers;
+    const still = composeStill(sig, { size, ...(color === 'layers' ? { colors: shown.map((l) => l.color) } : {}) });
     const m = still.metrics;
     const drawn = layers.filter((_, i) => (m.layerShare[i] ?? 0) > 0).map((l) => l.name);
     return {

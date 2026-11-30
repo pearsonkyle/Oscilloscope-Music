@@ -11,3 +11,12 @@
 
 ## Consequences
 - CSP `connect-src` allows `https:` and localhost, since the endpoint is user-chosen.
+
+## Amendment 2026-11-30 (v0.8.0): Anthropic adapter
+- The assistant's settings have a Provider: OpenAI-compatible (as before) or Anthropic. The
+  Anthropic path uses the official `@anthropic-ai/sdk` in the browser
+  (`dangerouslyAllowBrowser`), key in `localStorage['phosphor.keys.anthropic']`, sent only to
+  api.anthropic.com. It keeps Claude's own transcript (thinking and tool_use blocks whole),
+  returns stills inside `tool_result` as image blocks, handles `refusal`, and opts into the
+  server-side fallback (`fallbacks: "default"`). Default model `claude-opus-5-5`, effort medium.
+- The SDK is only in the lazily loaded assistant chunk, so first paint is unchanged.

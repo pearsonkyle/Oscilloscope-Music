@@ -21,6 +21,12 @@ export interface FrameRendererOptions {
   readonly scopeGain?: number;
   /** How often wavetables are recomputed while spinning. Default 30 Hz, as live. */
   readonly retableHz?: number;
+  /**
+   * Story Mode: the layers as they look at a song time (sections, palette, transitions).
+   * Read at every retable point, so the picture and the sound change together. Must return
+   * the same number of layers, in the same order, as the constructor got.
+   */
+  readonly layersAt?: (seconds: number) => readonly Layer[];
 }
 
 /** An imported track: it is the soundtrack, and its band levels drive each layer's size. */
@@ -44,6 +50,8 @@ export interface RenderedFrame {
   readonly active: readonly boolean[];
   /** Scope-true only: the layer drawing each sample (-1 = beam at rest). */
   readonly owner: Int8Array | null;
+  /** The layers as drawn at the end of this frame (the story's state; else the constructor's). */
+  readonly layers: readonly Layer[];
 }
 
 /**
@@ -63,11 +71,13 @@ export class FrameRenderer {
   private readonly gain: number;
   private readonly retableEvery: number;
   private nextRetable = 0;
+  private current: readonly Layer[];
 
   constructor(
     private readonly layers: readonly Layer[],
     private readonly opts: FrameRendererOptions,
   ) {
+    this.current = layers;
     if (!(opts.fps > 0) || !(opts.sampleRate > 0)) throw new RangeError('fps and sampleRate must be positive');
     const cap = Math.ceil(opts.sampleRate / opts.fps) + 1;
     this.voices = layers.map((_, i) => createSeqVoice(opts.sampleRate, 0x9e3779b9 ^ (i + 1)));
@@ -82,8 +92,14 @@ export class FrameRenderer {
   }
 
   private retable(sampleIndex: number): void {
-    const bar = barAngle(sampleIndex / this.opts.sampleRate, this.opts.bpm ?? 128);
-    this.layers.forEach((layer, i) => {
+    const sec = sampleIndex / this.opts.sampleRate;
+    const bar = barAngle(sec, this.opts.bpm ?? 128);
+    if (this.opts.layersAt) {
+      const next = this.opts.layersAt(sec);
+      if (next.length !== this.layers.length) throw new RangeError(`layersAt returned ${next.length} layers, expected ${this.layers.length}`);
+      this.current = next;
+    }
+    this.current.forEach((layer, i) => {
       const { table } = tableForShape(layer.shape, this.opts.sampleRate, layer.freqHz, bar * layer.picture.spin);
       setSeqVoiceTable(this.voices[i]!, table, sampleIndex === 0 ? 0 : 256);
     });
@@ -95,7 +111,7 @@ export class FrameRenderer {
     const n = end - start;
     this.left.fill(0, 0, n);
     this.right.fill(0, 0, n);
-    const active = this.layers.map((l) => l.visible);
+    let active = this.current.map((l) => l.visible);
     const bpm = this.opts.bpm ?? 128;
     const follow = this.opts.follow;
     const levels = follow ? follow.levelsAt((follow.startSample + start) / this.opts.sampleRate) : null;
@@ -105,10 +121,11 @@ export class FrameRenderer {
       if (start + pos >= this.nextRetable) {
         this.retable(start + pos);
         this.nextRetable = start + pos + this.retableEvery;
+        active = this.current.map((l) => l.visible);
       }
       const chunk = Math.min(n - pos, this.nextRetable - (start + pos));
       const t = { bpm, sample: start + pos, playing: true };
-      this.layers.forEach((layer, li) => {
+      this.current.forEach((layer, li) => {
         const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture, followLevel: levels ? (levels[li] ?? 0) : undefined };
         renderSeqVoice(this.voices[li]!, params, t, this.bufs[li]!, 0, chunk);
       });
@@ -150,6 +167,6 @@ export class FrameRenderer {
         this.right[k] = mixSample(this.right[k]!, this.gain);
       }
     }
-    return { frames: n, xyz: this.xyz, left: this.left, right: this.right, active, owner: this.scope ? this.owner : null };
+    return { frames: n, xyz: this.xyz, left: this.left, right: this.right, active, owner: this.scope ? this.owner : null, layers: this.current };
   }
 }
