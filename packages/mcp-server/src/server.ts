@@ -48,8 +48,7 @@ const fail = (err: unknown): CallToolResult => {
  * MCP server over the shared core registry. With a paired tab, tool calls are relayed
  * live; otherwise they run headless on an in-memory project with the same command bus.
  */
-export function createPhosphorServer(bridge: BridgeServer | null, registry: Registry = createRegistry(coreTools)): Server {
-  const bus = new CommandBus(memoryStore(demoProject()));
+export function createPhosphorServer(bridge: BridgeServer | null, registry: Registry = createRegistry(coreTools), bus: CommandBus = new CommandBus(memoryStore(demoProject()))): Server {
   const schemas = new Map(registry.jsonSchemas().map((s) => [s.name, s] as const));
   const server = new Server({ name: 'phosphor', version: SERVER_VERSION }, { capabilities: { tools: {} } });
 

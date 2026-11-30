@@ -58,3 +58,16 @@ Without a paired tab, tools run headless on an in-memory demo project.
 
 ## WebMCP
 When `document.modelContext` (or the older `navigator.modelContext`) exists, the active page's tools plus globals are registered through `provideContext` or `registerTool`. Without it, nothing happens.
+
+## Streamable HTTP (remote clients)
+
+```bash
+pnpm --filter @phosphor/mcp-server start -- --http 8787
+# [phosphor-mcp] Streamable HTTP MCP at http://127.0.0.1:8787/mcp
+# [phosphor-mcp] token: …  (send as "Authorization: Bearer <token>")
+```
+
+- Binds to 127.0.0.1 by default. `--http-host 0.0.0.0` exposes it to the network (a warning is printed); put it behind TLS if you do.
+- Every request needs `Authorization: Bearer <token>`. The token is random per start unless you pass `--http-token` or set `PHOSPHOR_MCP_TOKEN` (16+ characters).
+- The Host header must match a local name when bound locally (DNS-rebinding guard), and a browser `Origin` must be listed with `--allow-origin`.
+- Stateless: each POST gets a fresh server over one shared headless project and the same tab bridge, so `bridge_pair` works here too. There is still no code-execution tool.

@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@phosphor/audio": "workspace:*",
     "@phosphor/core": "workspace:*",
     "@phosphor/engine": "workspace:*",

@@ -139,5 +139,7 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - Not checkable here: detection on real Suno tracks (only synthetic envelopes were tested),
   and how morphs and flashes feel on real hardware. Try: import a track, Detect sections, play,
   and check the boundaries land on the beat (nudge Downbeat if not).
-- Still not started from Phases 1-2: Streamable HTTP MCP transport, the Anthropic adapter,
-  Meyda features, CLAP embeddings.
+- Also in v0.8.0: the Anthropic assistant adapter (e2e with a mocked api.anthropic.com; not
+  run against the real API from here) and Streamable HTTP MCP (`--http`, tested with the SDK
+  client).
+- Still not started from Phases 1-2: Meyda features, CLAP embeddings.

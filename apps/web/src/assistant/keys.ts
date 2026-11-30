@@ -31,26 +31,33 @@ export function setKey(provider: string, value: string, s: KeyStorage | null = s
 }
 
 /** Non-secret assistant settings (endpoint, model) under phosphor.settings.assistant. */
+export type Provider = 'openai' | 'anthropic';
 export interface AssistantSettings {
+  /** openai = any OpenAI-compatible endpoint (OpenAI, LM Studio, Ollama...); anthropic = Claude at api.anthropic.com. */
+  provider: Provider;
   endpoint: string;
   model: string;
 }
 const SETTINGS = 'phosphor.settings.assistant';
-export const DEFAULT_SETTINGS: AssistantSettings = { endpoint: 'http://localhost:1234/v1', model: 'local-model' };
+export const DEFAULT_SETTINGS: AssistantSettings = { provider: 'openai', endpoint: 'http://localhost:1234/v1', model: 'local-model' };
 
 export function loadSettings(s: KeyStorage | null = storage()): AssistantSettings {
   try {
     const raw = s?.getItem(SETTINGS);
     const parsed = raw ? (JSON.parse(raw) as Partial<AssistantSettings>) : {};
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    const provider: Provider = parsed.provider === 'anthropic' ? 'anthropic' : 'openai';
+    return { ...DEFAULT_SETTINGS, ...parsed, provider };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
 export function saveSettings(v: AssistantSettings, s: KeyStorage | null = storage()): void {
+  if (v.provider !== 'openai' && v.provider !== 'anthropic') throw new Error(`unknown provider "${String(v.provider)}"`);
   validateEndpoint(v.endpoint);
-  s?.setItem(SETTINGS, JSON.stringify({ endpoint: v.endpoint.trim(), model: v.model.trim().slice(0, 128) }));
+  const model = v.model.trim().slice(0, 128);
+  if (!/^[\w.:/@-]+$/.test(model)) throw new Error('model name may use letters, digits and . : / @ - _ only');
+  s?.setItem(SETTINGS, JSON.stringify({ provider: v.provider, endpoint: v.endpoint.trim(), model }));
 }
 
 /** LLM endpoints must be https, or http on localhost (LM Studio, Ollama, llama.cpp). */
