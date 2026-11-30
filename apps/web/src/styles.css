@@ -233,3 +233,59 @@ button.link { background: none; border: none; color: inherit; padding: 0 4px; mi
   .transport { padding-right: 12px; padding-bottom: 64px; }
   .dropzone input[type='file'] { min-height: 44px; }
 }
+
+/* ---------- Story Mode ---------- */
+.story-page { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto auto minmax(280px, 1fr) auto; flex: 1; min-height: 0; }
+.story-page > .story-bible, .story-page > .story-tools, .story-page > .story-strip-wrap, .story-page > .story-empty, .story-page > .transport { grid-column: 1 / -1; }
+.story-bible { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px; background: var(--bg-1); border-bottom: 1px solid var(--line); }
+.story-bible label { display: flex; align-items: center; gap: 6px; }
+.bible-title input { width: 180px; font-weight: 600; }
+.bible-theme { flex: 1; min-width: 220px; }
+.bible-theme input { flex: 1; min-width: 0; }
+.motifs { display: flex; flex-wrap: wrap; gap: 6px; }
+.motif input { width: 130px; }
+.story-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.offset-input { width: 72px; }
+.story-strip-wrap { padding: 8px 12px 4px; border-bottom: 1px solid var(--line); background: var(--bg-0); overflow-x: auto; }
+/* Strip and energy lane share one width, so a bar is the same width in both (scrolls on phones). */
+.story-track { min-width: 100%; }
+.story-strip { position: relative; display: flex; min-height: 92px; }
+.section-block { position: relative; flex-basis: 0; min-width: 0; border-color: var(--bg-0); border-width: 1px 2px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px 10px; text-align: left; border-radius: 4px; overflow: hidden; background: var(--bg-2); }
+.section-block[aria-selected='true'] { border-color: var(--phosphor); box-shadow: inset 0 0 0 1px var(--phosphor); }
+.section-block.playing { background: #14231b; }
+.section-block.role-drop, .section-block.role-drop2 { background: #18202a; }
+.section-block.role-drop.playing, .section-block.role-drop2.playing { background: #1b2e24; }
+.sec-role { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.sec-label { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sec-time { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.sec-layers { display: flex; gap: 3px; font-size: 12px; }
+.sec-layers .off { color: #2d3a40; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--fx); box-shadow: 0 0 6px var(--phosphor); pointer-events: none; }
+.energy-lane { display: block; width: 100%; height: 40px; margin-top: 4px; }
+.story-empty { padding: 16px 12px; border-bottom: 1px solid var(--line); max-width: 760px; }
+.story-page .viewport { min-height: 280px; }
+.section-card .field { grid-template-columns: 64px 1fr; }
+.bars-edit { display: flex; gap: 4px; align-items: center; }
+.bars-edit input { width: 72px; }
+.note-field { display: grid; gap: 4px; margin-bottom: 8px; }
+.note-field textarea { width: 100%; resize: vertical; background: var(--bg-0); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.sec-layer-row { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); }
+.sec-layer-row .mini { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; }
+.sec-layer-row input[type='range'] { width: 100%; accent-color: var(--phosphor); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.danger-btn { color: var(--danger); }
+.danger-btn:hover { border-color: var(--danger); }
+@media (max-width: 900px) {
+  .story-page { display: flex; flex-direction: column; padding-bottom: 88px; }
+  .story-page .viewport { order: 0; width: 100%; aspect-ratio: 1 / 1; max-height: 60dvh; flex: none; min-height: 0; }
+  .story-page .story-strip-wrap { order: 1; }
+  .story-page .story-empty { order: 1; }
+  .story-page .transport { order: 2; position: sticky; bottom: 0; z-index: 5; }
+  .story-page .section-card { order: 3; }
+  .story-page .story-tools { order: 4; }
+  .story-page .story-bible { order: 5; }
+  .story-track { width: max(100%, calc(var(--bars) * 5px)); }
+  .story-strip { min-height: 84px; }
+  .bible-title input, .motif input { width: 100%; }
+  .story-bible label, .motifs, .motif { width: 100%; }
+}

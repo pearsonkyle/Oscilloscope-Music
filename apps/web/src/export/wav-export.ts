@@ -1,4 +1,4 @@
-import { composeStill, tableForShape, type Layer, type Project } from '@phosphor/core';
+import { composeStill, storyActive, storyLayersAt, tableForShape, type Layer, type Project } from '@phosphor/core';
 import { encodeWav, renderOffline, renderScopeSignal } from '@phosphor/audio';
 
 /** 2N-channel WAV (one XY pair per layer) + layers.json colour manifest. */
@@ -19,6 +19,10 @@ export function layersToMultichannel(layers: readonly Layer[], seconds = 10, sam
 
 const MAX_LAYERS = 4;
 
+/** Story Mode for offline renders: the first MAX_LAYERS layers as the story shows them at a song time. */
+export const storyLayersFn = (project: Project, startSec = 0): ((sec: number) => readonly Layer[]) | undefined =>
+  storyActive(project.story) ? (sec) => storyLayersAt(project, sec + startSec).layers.slice(0, MAX_LAYERS) : undefined;
+
 /** Index of a layer among the drawable ones, or undefined for "all layers". */
 const soloIndex = (project: Project, layerId: string | null | undefined): number | undefined => {
   if (!layerId) return undefined;
@@ -34,7 +38,8 @@ const soloIndex = (project: Project, layerId: string | null | undefined): number
  */
 export function scopeWav(project: Project, seconds: number, layerId?: string | null, sampleRate = 48000): Blob {
   const solo = soloIndex(project, layerId);
-  const sig = renderScopeSignal(project.layers.slice(0, MAX_LAYERS), { sampleRate, bpm: project.bpm, seconds: Math.min(600, Math.max(1, seconds)), ...(solo !== undefined ? { solo } : {}) });
+  const layersAt = storyLayersFn(project);
+  const sig = renderScopeSignal(project.layers.slice(0, MAX_LAYERS), { sampleRate, bpm: project.bpm, seconds: Math.min(600, Math.max(1, seconds)), ...(solo !== undefined ? { solo } : {}), ...(layersAt ? { layersAt } : {}) });
   return new Blob([encodeWav({ channels: [sig.x, sig.y], sampleRate, format: 'pcm24' }) as Uint8Array<ArrayBuffer>], { type: 'audio/wav' });
 }
 
@@ -45,8 +50,10 @@ export function scopeWav(project: Project, seconds: number, layerId?: string | n
 export function scopeStillPng(project: Project, layerId?: string | null, atSec: number = 240 / project.bpm, size = 768): Blob {
   const layers = project.layers.slice(0, MAX_LAYERS);
   const solo = soloIndex(project, layerId);
-  const sig = renderScopeSignal(layers, { sampleRate: 48000, bpm: project.bpm, seconds: 0.1, startSec: Math.max(0, atSec), ...(solo !== undefined ? { solo } : {}) });
-  const still = composeStill(sig, { size, colors: layers.map((l) => l.color) });
+  const layersAt = storyLayersFn(project);
+  const sig = renderScopeSignal(layers, { sampleRate: 48000, bpm: project.bpm, seconds: 0.1, startSec: Math.max(0, atSec), ...(solo !== undefined ? { solo } : {}), ...(layersAt ? { layersAt } : {}) });
+  const shown = layersAt ? layersAt(Math.max(0, atSec)) : layers;
+  const still = composeStill(sig, { size, colors: shown.map((l) => l.color) });
   return new Blob([still.png as Uint8Array<ArrayBuffer>], { type: 'image/png' });
 }
 

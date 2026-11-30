@@ -190,7 +190,7 @@ describe('scene composition (schema 0.4.0)', () => {
     const { picture: _p, ...old } = demoProject().layers[0]!;
     expect(LayerSchema.parse(old).picture).toEqual(DEFAULT_PICTURE);
     expect(DEFAULT_PICTURE).toMatchObject({ x: 0, y: 0, scale: 1, warp: 1 });
-    expect(SCHEMA_VERSION).toBe('0.5.0');
+    expect(SCHEMA_VERSION).toBe('0.6.0');
   });
   it('every preset is a composed scene: shapes fit the screen, stay mostly clean, and accents do not pile on the subject', () => {
     for (const p of PRESETS) {

@@ -34,6 +34,8 @@ export interface SeqVoice {
   readonly dl: Float32Array;
   readonly dr: Float32Array;
   dpos: number;
+  /** Smoothed gain (5 ms), so a layer switched on or off by the story never clicks. -1 = not started. */
+  gainS: number;
 }
 
 export interface SeqVoiceParams {
@@ -136,6 +138,7 @@ export function createSeqVoice(sampleRate: number, seed = 1): SeqVoice {
     dl: new Float32Array(Math.ceil(sampleRate * 1.5)),
     dr: new Float32Array(Math.ceil(sampleRate * 1.5)),
     dpos: 0,
+    gainS: -1,
   };
 }
 
@@ -175,6 +178,8 @@ function onStep(v: SeqVoice, seq: Sequence, step: number, stepStart: number, sps
 export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out: SeqVoiceOut, offset: number, frames: number): void {
   const s = p.synth;
   const sr = v.sampleRate;
+  const gainK = 1 - Math.exp(-1 / (0.005 * sr));
+  if (v.gainS < 0) v.gainS = p.gain;
   const osc = v.osc;
   const following = p.followLevel !== undefined;
   const sequenced = p.seq !== null && t.playing && !following;
@@ -312,7 +317,8 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
     y = y > 1 ? 1 : y < -1 ? -1 : y;
     // Accent headroom: plain steps sit lower when the patch uses accents.
     const accGain = sequenced ? 1 - 0.35 * s.accent + (v.accentOn ? 0.7 * s.accent : 0) : 1;
-    let amp = Math.min(1, v.env * s.level * accGain) * p.gain;
+    v.gainS += (p.gain - v.gainS) * gainK;
+    let amp = Math.min(1, v.env * s.level * accGain) * v.gainS;
     // Sidechain-style pump, keyed to the beat grid.
     if (s.duck > 0 && t.playing) amp *= 1 - s.duck * Math.exp(-(abs % beatLen) / duckTau);
     const o = offset + i;

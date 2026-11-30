@@ -127,3 +127,17 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - Live picture is delayed by the reported output latency. Browsers that report 0 are not
   compensated.
 
+
+## Update 2026-11-30 (v0.8.0): Story Mode (Phase 2)
+- Story page: Classic arc or Detect sections (needs an imported track), then edit each
+  section's card. The strip's playhead and the HUD's `story:` line show the section on screen.
+  ADR 0014 has the design; `story_*` tools are listed in docs/mcp.md.
+- Checked here: unit tests for snapping, lookup, transitions (flash ≤ 3/s), detection on a
+  synthetic six-section song, every tool; the offline renderer follows the story (a hidden
+  layer never holds the beam; no click at a boundary); e2e for the page at 1280×720 and
+  390×844, undo, and Play from a section.
+- Not checkable here: detection on real Suno tracks (only synthetic envelopes were tested),
+  and how morphs and flashes feel on real hardware. Try: import a track, Detect sections, play,
+  and check the boundaries land on the beat (nudge Downbeat if not).
+- Still not started from Phases 1-2: Streamable HTTP MCP transport, the Anthropic adapter,
+  Meyda features, CLAP embeddings.

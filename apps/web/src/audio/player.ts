@@ -14,6 +14,8 @@ export class OsciPlayer {
   private node: AudioWorkletNode | null = null;
   private gain: GainNode | null = null;
   lastStats: OsciStats[] = [];
+  /** Context time when the song was at 0 (the worklet's transport runs from there). */
+  private songZero = 0;
 
   constructor(readonly layerCount: number) {
     this.rings = Array.from({ length: layerCount }, () => createRing(RING_CAPACITY));
@@ -96,9 +98,17 @@ export class OsciPlayer {
     this.post({ type: 'output', mode, solo });
   }
 
-  /** Tempo for sequenced layers; restart puts the song back at step 1. */
-  setTransport(bpm: number, restart = false): void {
-    this.post({ type: 'transport', bpm, restart });
+  /** Tempo for sequenced layers; restart puts the song back at step 1, or at atSec. */
+  setTransport(bpm: number, restart = false, atSec = 0): void {
+    this.post({ type: 'transport', bpm, restart, atSec });
+    if (restart && this.ctx) this.songZero = this.ctx.currentTime - atSec;
+  }
+
+  /** Song time being heard now (output latency taken off), seconds. */
+  get songSeconds(): number {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    return Math.max(0, ctx.currentTime - this.songZero - (ctx.outputLatency || 0) - (ctx.baseLatency || 0));
   }
 
   /** Recompute layer wavetables and send them to the worklet. `angle` is the bar angle (one turn per bar). */

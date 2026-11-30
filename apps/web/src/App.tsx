@@ -8,6 +8,7 @@ import { useDeferred } from './components/deferred';
 // Split off code that isn't needed for first paint (phones especially): the stem
 // splitter (ONNX glue) and the assistant (markdown + DOMPurify).
 const exportComponent = () => import('./pages/ExportPage').then((m) => m.ExportPage);
+const storyComponent = () => import('./pages/StoryPage').then((m) => m.StoryPage);
 const stemsComponent = () => import('./pages/StemsPage').then((m) => m.StemsPage);
 const loadAssistant = () => import('./assistant/AssistantWindow');
 const assistantComponent = () => loadAssistant().then((m) => m.AssistantWindow);
@@ -22,6 +23,7 @@ const LABEL: Record<PageId, string> = {
 function Page({ page }: { page: PageId }) {
   const StemsPage = useDeferred(stemsComponent, page === 'stems');
   const ExportPage = useDeferred(exportComponent, page === 'export');
+  const StoryPage = useDeferred(storyComponent, page === 'story');
   switch (page) {
     case 'layers':
       return <LayersPage />;
@@ -31,9 +33,10 @@ function Page({ page }: { page: PageId }) {
       return ExportPage ? <ExportPage /> : <p className="center-page dim">Loading…</p>;
     case 'import':
       return <ImportPage />;
+    case 'story':
+      return StoryPage ? <StoryPage /> : <p className="center-page dim">Loading…</p>;
     case 'scene':
     case 'sequencer':
-    case 'story':
       return <Placeholder title={LABEL[page]} phase="Phase 2" />;
     default:
       return <Placeholder title={LABEL[page]} phase="Phase 1–3" />;

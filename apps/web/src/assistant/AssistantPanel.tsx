@@ -6,8 +6,8 @@ import { getKey, loadSettings, saveSettings, setKey } from './keys';
 import { renderMarkdown } from './markdown';
 import { runOpenAiTurn, type ChatMessage, type ToolReply } from './openai';
 import { ToolCallCard } from './ToolCallCard';
+import { systemPrompt } from './prompt';
 
-const SYSTEM = `You are the PHOSPHOR studio assistant. You change the user's project only through the provided tools; every change is undoable. Keep replies short.`;
 
 const useBridge = () =>
   useSyncExternalStore(
@@ -94,7 +94,7 @@ export function AssistantPanel({ onClose, frame = { className: 'assistant' } }: 
         endpoint: settings.endpoint,
         model: settings.model,
         apiKey: getKey('openai'),
-        messages: [{ role: 'system', content: SYSTEM }, ...next],
+        messages: [{ role: 'system', content: systemPrompt(page) }, ...next],
         tools: scope.jsonSchemas(),
         runTool,
       });

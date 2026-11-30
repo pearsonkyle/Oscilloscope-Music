@@ -66,6 +66,17 @@ export class LocalSource implements SampleSource {
     this.bpm = bpm;
   }
 
+  /** Song time of the silent preview, seconds. */
+  get seconds(): number {
+    return this.sample / this.sampleRate;
+  }
+
+  /** Jump the silent preview to a song time. */
+  seek(sec: number): void {
+    this.sample = Math.max(0, Math.round(sec * this.sampleRate));
+    this.rendered = false;
+  }
+
   private frames(): number {
     return Math.min(MAX_FRAMES_PER_READ, Math.round(this.dt * this.sampleRate));
   }

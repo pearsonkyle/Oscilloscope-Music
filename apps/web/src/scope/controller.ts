@@ -1,6 +1,6 @@
 import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosphor/engine';
 import { initialTier } from './device';
-import type { Layer, Project } from '@phosphor/core';
+import { emptyStory, storyActive, storyLayersAt, type Layer, type Project, type Story } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
 import { getTrack, levelsFor, trackPlayer } from '../audio/track';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
@@ -20,6 +20,10 @@ export interface ScopeStats {
   scope: boolean;
   tier: Tier;
   tierLocked: boolean;
+  /** Song time on screen, seconds. */
+  songSec: number;
+  /** Story section on screen (-1 = no story). */
+  section: number;
 }
 
 const MAX_LAYERS = 4;
@@ -39,6 +43,10 @@ export class ScopeController {
   private angle = 0;
   private sinceRetable = Infinity;
   private layers: readonly Layer[] = [];
+  /** The layers as the story shows them right now (= layers without a story). */
+  private shown: readonly Layer[] = [];
+  private story: Story = emptyStory();
+  private section = -1;
   private pathMs = 0;
   rotate = true;
   /** Set when the viewport is off-screen: skip all render work. */
@@ -104,25 +112,66 @@ export class ScopeController {
 
   setLayers(layers: readonly Layer[]): void {
     this.layers = layers;
-    layers.slice(0, MAX_LAYERS).forEach((l, i) =>
-      this.engine.setLayer(i, { color: l.color, intensity: l.intensity, persistence: l.persistence, glow: l.glow, visible: l.visible }),
-    );
-    for (let i = layers.length; i < MAX_LAYERS; i++) {
-      this.engine.setLayer(i, { color: '#000000', intensity: 0, persistence: 0, glow: 0, visible: false });
-    }
+    this.shown = [];
+    this.applyLook(this.storyLayers());
     this.sinceRetable = Infinity;
   }
 
-  /** Play: the imported track when there is one, else the layers' own song. */
-  async startAudio(): Promise<void> {
+  /** Story Mode sections: the picture (and the sound's levels) follow them over song time. */
+  setStory(story: Story): void {
+    this.story = story;
+    this.shown = [];
+    this.sinceRetable = Infinity;
+  }
+
+  /** Song time on screen: the track's position, the live transport, or the silent preview's clock. */
+  get songSec(): number {
+    if (getTrack()) return trackPlayer.position;
+    return this.player.running ? this.player.songSeconds : this.local.seconds;
+  }
+
+  /** Jump the silent preview to a song time (while stopped). */
+  seek(sec: number): void {
+    this.local.seek(sec);
+    this.sinceRetable = Infinity;
+  }
+
+  private storyLayers(): readonly Layer[] {
+    if (!storyActive(this.story)) {
+      this.section = -1;
+      return this.layers;
+    }
+    const f = storyLayersAt({ layers: this.layers, bpm: this.bpm, story: this.story }, this.songSec);
+    this.section = f.section;
+    return f.layers;
+  }
+
+  /** Push each layer's look to the engine when it changed. */
+  private applyLook(layers: readonly Layer[]): void {
+    const prev = this.shown;
+    layers.slice(0, MAX_LAYERS).forEach((l, i) => {
+      const p = prev[i];
+      if (p && p.color === l.color && p.intensity === l.intensity && p.persistence === l.persistence && p.glow === l.glow && p.visible === l.visible) return;
+      this.engine.setLayer(i, { color: l.color, intensity: l.intensity, persistence: l.persistence, glow: l.glow, visible: l.visible });
+    });
+    if (prev.length === 0 || prev.length !== layers.length) {
+      for (let i = layers.length; i < MAX_LAYERS; i++) {
+        this.engine.setLayer(i, { color: '#000000', intensity: 0, persistence: 0, glow: 0, visible: false });
+      }
+    }
+    this.shown = layers;
+  }
+
+  /** Play: the imported track when there is one, else the layers' own song. fromSec starts part-way (Story sections). */
+  async startAudio(fromSec = 0): Promise<void> {
     if (getTrack()) {
       await this.player.stop();
-      await trackPlayer.play(0);
+      await trackPlayer.play(fromSec);
       return;
     }
     await this.player.start();
     this.applyOutput();
-    this.player.setTransport(this.bpm, true);
+    this.player.setTransport(this.bpm, true, fromSec);
     this.sinceRetable = Infinity;
   }
 
@@ -138,8 +187,10 @@ export class ScopeController {
 
   private retable(): void {
     const t0 = performance.now();
-    if (this.player.running) this.player.updateLayers(this.layers, this.angle);
-    else this.local.updateLayers(this.layers, this.angle);
+    const layers = this.storyLayers();
+    if (layers !== this.shown) this.applyLook(layers);
+    if (this.player.running) this.player.updateLayers(layers, this.angle);
+    else this.local.updateLayers(layers, this.angle);
     this.pathMs = performance.now() - t0;
   }
 
@@ -188,6 +239,8 @@ export class ScopeController {
       scope: this.signal === 'scope' && track === null && this.solo === null,
       tier: this.governor.tier,
       tierLocked: this.tierLocked,
+      songSec: this.songSec,
+      section: this.section,
     });
   }
 

@@ -2,7 +2,7 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.6.0)
+## Tools (schema v0.7.0)
 
 | Tool | Args | Undoable |
 |---|---|---|
@@ -14,9 +14,17 @@ Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls 
 | `project_set_tempo` | `bpm`, `name?` | ✓ |
 | `scope_set_signal` | `mode`: `studio` (default; full mix, layered picture) \| `scope` (one X/Y signal draws every layer and is the sound; the WAV draws the scene on a real scope) | ✓ |
 | `scope_still` | `atSec?` (0.5), `windowMs?` (100), `size?` (384), `color?` (`layers`\|`mono`), `layerId?` (one layer alone). Returns a PNG image (XY picture above the L/R waveforms) and metrics | – |
+| `story_template` | `bars?` (stretch the classic 128-bar arc on the 8-bar grid) | ✓ |
+| `story_detect_sections` | `unit?` (1\|4\|8\|16\|32 bars, default 8), `keepOffset?`. Needs an imported track (in the tab) | ✓ |
+| `story_set_sections` | `sections[{id?, role, bars, label?}]` in play order, `snap?` (default 8). Roles: `intro`\|`build`\|`drop`\|`breakdown`\|`drop2`\|`outro`. An existing `id` keeps that card | ✓ |
+| `story_update_section` | `sectionId`, `patch{label, role, bars, energy (0..1), transition (cut\|morph\|flash), palette (full\|mono\|rotate), note, layers{layerId:{visible, intensity, picture(partial)}}}` | ✓ |
+| `story_set_bible` | `title?`, `theme?`, `motifs?[{layerId, name, meaning?}]` | ✓ |
+| `story_set_timing` | `enabled?`, `offsetSec?` (song time of the first downbeat) | ✓ |
 | `video_set` | any of `format` (`portrait_9x16`\|`feed_4x5`\|`square_1x1`\|`landscape_16x9`), `resolution` (720\|1080), `fps` (30\|60), `durationSec`, `title`, `artist`, `overlays{title,legend,noteRoll,spectrum,progress}` | ✓ |
 | `bridge_status` | – | – |
 | `bridge_pair` | `token` | – |
+
+Story sections change how layers look over song time (visibility, brightness, size, colors, transitions), never their notes, so `scope_still`, Scope WAV and video export all follow the story and the WAV still draws what is on screen.
 
 Rendering the video is a button on the Export page (it encodes in the browser); agents set it up with `video_set`.
 

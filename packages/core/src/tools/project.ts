@@ -13,7 +13,7 @@ export const projectGetState = defineTool({
     const result: Record<string, unknown> = { name: s.name, bpm: s.bpm, key: s.key, schemaVersion: s.schemaVersion };
     if (want.has('layers')) result.layers = s.layers;
     if (want.has('stems')) result.stems = s.stems;
-    if (want.has('story')) result.story = null; // Story Mode lands in Phase 2.
+    if (want.has('story')) result.story = s.story;
     return { result, summary: `"${s.name}" @ ${s.bpm} BPM, ${s.layers.length} layers, ${s.stems.length} stems` };
   },
 });
