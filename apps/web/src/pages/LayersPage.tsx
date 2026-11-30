@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { Layer } from '@phosphor/core';
+import type { Layer, Shape } from '@phosphor/core';
+
+type MeshPrimitive = Extract<Shape, { kind: 'mesh' }>['primitive'];
 import { callTool, selectLayer, useStore, bus } from '../state/store';
 import { ScopeViewport, getScope } from '../components/ScopeViewport';
 import { StemLanes } from '../components/StemLanes';
 import { glyphFor } from '../components/glyphs';
+import { PresetBar } from '../components/PresetBar';
+import { SynthPanel } from '../components/SynthPanel';
 import { download, layerToWav, layersToMultichannel } from '../export/wav-export';
 
 function LayerList() {
@@ -18,14 +22,14 @@ function LayerList() {
             {glyphFor(l.id)}
           </span>
           <span style={{ flex: 1 }}>{l.name}</span>
-          <span className="dim mono">{l.shape.kind === 'mesh' ? l.shape.primitive : `${l.shape.a}:${l.shape.b}`}</span>
+          <span className="dim mono small">{l.shape.kind === 'mesh' ? l.shape.primitive : `${l.shape.a}:${l.shape.b}`}</span>
         </button>
       ))}
       <button onClick={() => callTool('layer_add', { type: 'lissajous' }, 'ui')} disabled={layers.length >= 4} title="Phase 0 renders up to 4 layers">
         + Add layer
       </button>
       <p className="dim" style={{ marginTop: 16 }}>
-        Mode: Visualizer (Phase 0 plays each layer's own XY signal)
+        Each layer is a synth voice whose waveform draws its shape. Pick a preset above, then shape the sound.
       </p>
     </aside>
   );
@@ -69,12 +73,16 @@ function Inspector() {
           value={layer.shape.kind === 'mesh' ? layer.shape.primitive : 'lissajous'}
           onChange={(e) =>
             update(layer.id, {
-              shape: e.target.value === 'lissajous' ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 } : { kind: 'mesh', primitive: e.target.value as 'cube' | 'icosphere', subdivisions: 0 },
+              shape: e.target.value === 'lissajous' ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 } : { kind: 'mesh', primitive: e.target.value as MeshPrimitive, subdivisions: 0 },
             })
           }
         >
           <option value="cube">cube</option>
           <option value="icosphere">icosahedron</option>
+          <option value="mushroom">mushroom</option>
+          <option value="torus">torus</option>
+          <option value="pyramid">pyramid</option>
+          <option value="star">star</option>
           <option value="lissajous">lissajous</option>
         </select>
       </label>
@@ -82,6 +90,7 @@ function Inspector() {
         <span>visible</span>
         <input type="checkbox" checked={layer.visible} onChange={(e) => update(layer.id, { visible: e.target.checked })} />
       </label>
+      <SynthPanel layer={layer} />
       <p>
         <button onClick={() => download(layerToWav(layer), `${layer.id}-xy.wav`)}>Export XY WAV (10 s)</button>
       </p>
@@ -96,7 +105,7 @@ function Transport() {
   const canRedo = useStore((s) => s.canRedo);
   const layers = useStore((s) => s.project.layers);
   const selected = useStore((s) => s.selectedLayerId);
-  const [multiplex, setMultiplex] = useState(false);
+  const [output, setOutput] = useState<'mix' | 'solo' | 'multiplex'>('mix');
   const toggle = async () => {
     const scope = getScope();
     if (!scope) return;
@@ -110,14 +119,19 @@ function Transport() {
     }
   };
   const soloIndex = Math.max(0, layers.findIndex((l) => l.id === selected));
-  useEffect(() => getScope()?.player.setOutput(multiplex ? 'multiplex' : 'solo', soloIndex), [multiplex, soloIndex, audio]);
+  useEffect(() => getScope()?.player.setOutput(output, soloIndex), [output, soloIndex, audio]);
   return (
     <div className="transport">
       <button className="primary" onClick={toggle} aria-pressed={audio} data-testid="audio-toggle">
-        {audio ? '■ Stop audio' : '▶ Play XY audio'}
+        {audio ? '■ Stop' : '▶ Play'}
       </button>
       <label>
-        <input type="checkbox" checked={multiplex} onChange={(e) => setMultiplex(e.target.checked)} /> Multiplex all layers (else solo selected)
+        Hear{' '}
+        <select value={output} onChange={(e) => setOutput(e.target.value as 'mix' | 'solo' | 'multiplex')} aria-label="Audio output">
+          <option value="mix">the song (all layers)</option>
+          <option value="solo">selected layer only</option>
+          <option value="multiplex">multiplexed XY (for a real scope)</option>
+        </select>
       </label>
       <button onClick={() => bus.undo()} disabled={!canUndo} data-testid="undo">
         Undo
@@ -144,6 +158,7 @@ function Transport() {
 export function LayersPage() {
   return (
     <div className="layers-page">
+      <PresetBar />
       <LayerList />
       <ScopeViewport />
       <Inspector />

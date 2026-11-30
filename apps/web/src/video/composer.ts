@@ -74,7 +74,7 @@ export class VideoComposer {
   }
 
   private newRenderer(): FrameRenderer {
-    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps });
+    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm });
   }
 
   /** True once every frame has been drawn (the preview rewinds then). */

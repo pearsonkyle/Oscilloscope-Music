@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CommandBus } from '../commands/bus.js';
 
 /** Tool schema version (semver). Breaking changes to any tool's input bump MAJOR. */
-export const TOOL_SCHEMA_VERSION = '0.2.0';
+export const TOOL_SCHEMA_VERSION = '0.3.0';
 
 export interface ToolContext {
   readonly bus: CommandBus;

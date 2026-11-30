@@ -3,16 +3,70 @@ import { HEX_COLOR, STEM_COLORS } from '../color.js';
 import { VIDEO_FORMAT_IDS } from '../video/formats.js';
 
 /** Project file schema version (semver). Bump MAJOR on breaking changes. */
-export const SCHEMA_VERSION = '0.2.0';
+export const SCHEMA_VERSION = '0.3.0';
 
 export const LayerType = z.enum(['osci_mesh', 'lissajous', 'svg', 'image_trace', 'shader', 'video']);
 export const FreqLock = z.enum(['note', 'stem_pitch', 'free']);
 export const HexColor = z.string().regex(HEX_COLOR, 'color must be lowercase #rrggbb');
 
 export const ShapeSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('mesh'), primitive: z.enum(['cube', 'icosphere']), subdivisions: z.number().int().min(0).max(3) }),
+  z.object({ kind: z.literal('mesh'), primitive: z.enum(['cube', 'icosphere', 'mushroom', 'torus', 'pyramid', 'star']), subdivisions: z.number().int().min(0).max(3) }),
   z.object({ kind: z.literal('lissajous'), a: z.number().int().min(1).max(16), b: z.number().int().min(1).max(16), phase: z.number() }),
 ]);
+
+/** One sequencer step: MIDI note (null = rest), accent, slide into the next step. */
+export const StepSchema = z.object({
+  n: z.number().int().min(12).max(108).nullable(),
+  a: z.boolean().optional(),
+  s: z.boolean().optional(),
+});
+
+/** 16th-note step pattern that loops. gate = fraction of a step the note sounds. */
+export const SequenceSchema = z.object({
+  steps: z.array(StepSchema).min(1).max(64),
+  gate: z.number().min(0.05).max(1),
+});
+
+/** Per-layer synth voice: envelope, resonant low-pass (acid), drive, kick pitch drop, noise. */
+export const SynthSchema = z.object({
+  /** Filter cutoff, 0..1 (exponential 40 Hz .. 18 kHz). */
+  cutoff: z.number().min(0).max(1),
+  resonance: z.number().min(0).max(0.97),
+  /** How far the envelope opens the filter. */
+  envMod: z.number().min(0).max(1),
+  attack: z.number().min(0.001).max(1),
+  decay: z.number().min(0.01).max(4),
+  sustain: z.number().min(0).max(1),
+  release: z.number().min(0.005).max(4),
+  /** Extra level and filter on accented steps. */
+  accent: z.number().min(0).max(1),
+  /** Slide time in seconds (303 glide). */
+  glide: z.number().min(0).max(0.5),
+  drive: z.number().min(0).max(1),
+  /** Kick-style pitch sweep, semitones above the note at the start of each hit. */
+  pitchDrop: z.number().min(0).max(48),
+  pitchDecay: z.number().min(0.005).max(1),
+  /** Noise burst on each hit (hats, snares): visible as beam fuzz. */
+  noise: z.number().min(0).max(1),
+  level: z.number().min(0).max(1.5),
+});
+
+export const DEFAULT_SYNTH: Synth = {
+  cutoff: 1,
+  resonance: 0,
+  envMod: 0,
+  attack: 0.002,
+  decay: 0.3,
+  sustain: 1,
+  release: 0.05,
+  accent: 0,
+  glide: 0,
+  drive: 0,
+  pitchDrop: 0,
+  pitchDecay: 0.05,
+  noise: 0,
+  level: 1,
+};
 
 export const LayerSchema = z.object({
   id: z.string().min(1).max(64),
@@ -27,6 +81,9 @@ export const LayerSchema = z.object({
   freqLock: FreqLock,
   visible: z.boolean(),
   shape: ShapeSchema,
+  /** Added in 0.3.0. null = drone at freqHz (the 0.2.0 behaviour). */
+  seq: SequenceSchema.nullable().default(null),
+  synth: SynthSchema.default(() => ({ ...DEFAULT_SYNTH })),
 });
 
 export const StemSchema = z.object({
@@ -84,6 +141,9 @@ export type Layer = z.infer<typeof LayerSchema>;
 export type Stem = z.infer<typeof StemSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type Shape = z.infer<typeof ShapeSchema>;
+export type Step = z.infer<typeof StepSchema>;
+export type Sequence = z.infer<typeof SequenceSchema>;
+export type Synth = z.infer<typeof SynthSchema>;
 export type VideoSettings = z.infer<typeof VideoSettingsSchema>;
 export type Overlays = z.infer<typeof OverlaysSchema>;
 
@@ -116,6 +176,8 @@ export function demoProject(): Project {
     freqLock: 'free',
     visible: true,
     shape,
+    seq: null,
+    synth: { ...DEFAULT_SYNTH },
   });
   return {
     ...createProject('Untitled'),

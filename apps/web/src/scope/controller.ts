@@ -68,6 +68,16 @@ export class ScopeController {
     return this.engine.backend;
   }
 
+  private bpm = 128;
+
+  /** Song tempo for sequenced layers (preview and live audio). */
+  setBpm(bpm: number): void {
+    if (bpm === this.bpm) return;
+    this.bpm = bpm;
+    this.local.setBpm(bpm);
+    this.player.setTransport(bpm);
+  }
+
   setLayers(layers: readonly Layer[]): void {
     this.layers = layers;
     layers.slice(0, MAX_LAYERS).forEach((l, i) =>
@@ -81,6 +91,7 @@ export class ScopeController {
 
   async startAudio(): Promise<void> {
     await this.player.start();
+    this.player.setTransport(this.bpm, true);
     this.sinceRetable = Infinity;
   }
 

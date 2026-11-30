@@ -1,5 +1,5 @@
 import { tableForShape, type Layer } from '@phosphor/core';
-import { createVoice, renderVoice, setVoiceTable, ringReadLatest, RING_FRAME, type Voice } from '@phosphor/audio';
+import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, ringReadLatest, RING_FRAME, type SeqVoice, type SeqVoiceOut } from '@phosphor/audio';
 import type { OsciPlayer } from '../audio/player';
 
 /** Supplies each layer's newest XYZ frames to the renderer once per animation frame. */
@@ -23,40 +23,62 @@ export const ringSource = (player: OsciPlayer): SampleSource => ({
  * as the worklet, run on the main thread for exactly dt seconds of samples per frame.
  */
 export class LocalSource implements SampleSource {
-  private readonly voices: Voice[];
-  private readonly l = new Float32Array(MAX_FRAMES_PER_READ);
-  private readonly r = new Float32Array(MAX_FRAMES_PER_READ);
-  private readonly z = new Float32Array(MAX_FRAMES_PER_READ);
+  private readonly voices: SeqVoice[];
+  private readonly buf: SeqVoiceOut = {
+    l: new Float32Array(MAX_FRAMES_PER_READ),
+    r: new Float32Array(MAX_FRAMES_PER_READ),
+    vx: new Float32Array(MAX_FRAMES_PER_READ),
+    vy: new Float32Array(MAX_FRAMES_PER_READ),
+    vz: new Float32Array(MAX_FRAMES_PER_READ),
+  };
+  private layers: readonly Layer[] = [];
+  private bpm = 128;
+  /** Sample clock of the silent preview, so sequenced layers pulse even before audio starts. */
+  private sample = 0;
+  private advanced = false;
   private dt = 1 / 60;
 
   constructor(
     layerCount: number,
     readonly sampleRate = 48000,
   ) {
-    this.voices = Array.from({ length: layerCount }, () => createVoice(sampleRate));
+    this.voices = Array.from({ length: layerCount }, (_, i) => createSeqVoice(sampleRate, 0x9e3779b9 ^ (i + 1)));
   }
 
+  /** Start a new animation frame of dt seconds (all layers read the same span). */
   setFrameTime(dtSec: number): void {
+    if (this.advanced) this.sample += this.frames();
+    this.advanced = false;
     this.dt = Math.min(0.1, Math.max(0, dtSec));
   }
 
+  setBpm(bpm: number): void {
+    this.bpm = bpm;
+  }
+
+  private frames(): number {
+    return Math.min(MAX_FRAMES_PER_READ, Math.round(this.dt * this.sampleRate));
+  }
+
   updateLayers(layers: readonly Layer[], angle: number): void {
+    this.layers = layers;
     layers.slice(0, this.voices.length).forEach((layer, i) => {
-      const v = this.voices[i]!;
-      v.freqHz = layer.freqHz;
-      setVoiceTable(v, tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle).table, 256);
+      setSeqVoiceTable(this.voices[i]!, tableForShape(layer.shape, this.sampleRate, layer.freqHz, angle).table, 256);
     });
   }
 
   read(layer: number, out: Float32Array): number {
     const v = this.voices[layer];
-    if (!v?.table) return 0;
-    const n = Math.min(MAX_FRAMES_PER_READ, Math.round(this.dt * this.sampleRate));
-    renderVoice(v, this.l, this.r, this.z, 0, n);
+    const l = this.layers[layer];
+    if (!v?.osc.table || !l) return 0;
+    const n = this.frames();
+    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0 }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
+    this.advanced = true;
+    const b = this.buf;
     for (let i = 0; i < n; i++) {
-      out[i * 3] = this.l[i]!;
-      out[i * 3 + 1] = this.r[i]!;
-      out[i * 3 + 2] = this.z[i]!;
+      out[i * 3] = b.vx[i]!;
+      out[i * 3 + 1] = b.vy[i]!;
+      out[i * 3 + 2] = b.vz[i]!;
     }
     return n;
   }

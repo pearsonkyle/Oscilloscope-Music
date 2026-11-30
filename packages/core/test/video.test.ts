@@ -16,7 +16,6 @@ import {
   createRegistry,
   coreTools,
   ToolError,
-  SCHEMA_VERSION,
   type Rect,
   type VideoFormatId,
 } from '../src/index.js';
@@ -134,8 +133,7 @@ describe('spectrum', () => {
 });
 
 describe('video settings in the project', () => {
-  it('new projects carry default video settings and the 0.2.0 schema', () => {
-    expect(SCHEMA_VERSION).toBe('0.2.0');
+  it('new projects carry default video settings', () => {
     expect(createProject('x').video).toEqual(DEFAULT_VIDEO);
     expect(DEFAULT_VIDEO.format).toBe('portrait_9x16');
   });
