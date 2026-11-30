@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Layer, Shape } from '@phosphor/core';
 
 type MeshPrimitive = Extract<Shape, { kind: 'mesh' }>['primitive'];
+const shapeLabel = (s: Shape): string => (s.kind === 'mesh' ? s.primitive : s.kind === 'spiral' ? `spiral ×${s.turns}` : `${s.a}:${s.b}`);
+const shapeFor = (value: string): Shape =>
+  value === 'lissajous'
+    ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 }
+    : value === 'spiral'
+      ? { kind: 'spiral', turns: 6, arms: 2, lobes: 0, depth: 0 }
+      : { kind: 'mesh', primitive: value as MeshPrimitive, subdivisions: 0 };
 import { callTool, selectLayer, useStore, bus } from '../state/store';
 import { ScopeViewport, getScope } from '../components/ScopeViewport';
 import { StemLanes } from '../components/StemLanes';
@@ -9,6 +16,7 @@ import { glyphFor } from '../components/glyphs';
 import { PresetBar } from '../components/PresetBar';
 import { SynthPanel } from '../components/SynthPanel';
 import { download, layerToWav, layersToMultichannel } from '../export/wav-export';
+import { removeTrack, useTrack } from '../audio/track';
 
 function LayerList() {
   const layers = useStore((s) => s.project.layers);
@@ -22,7 +30,7 @@ function LayerList() {
             {glyphFor(l.id)}
           </span>
           <span style={{ flex: 1 }}>{l.name}</span>
-          <span className="dim mono small">{l.shape.kind === 'mesh' ? l.shape.primitive : `${l.shape.a}:${l.shape.b}`}</span>
+          <span className="dim mono small">{shapeLabel(l.shape)}</span>
         </button>
       ))}
       <button onClick={() => callTool('layer_add', { type: 'lissajous' }, 'ui')} disabled={layers.length >= 4} title="Phase 0 renders up to 4 layers">
@@ -70,12 +78,8 @@ function Inspector() {
       <label className="field">
         <span>shape</span>
         <select
-          value={layer.shape.kind === 'mesh' ? layer.shape.primitive : 'lissajous'}
-          onChange={(e) =>
-            update(layer.id, {
-              shape: e.target.value === 'lissajous' ? { kind: 'lissajous', a: 3, b: 2, phase: Math.PI / 2 } : { kind: 'mesh', primitive: e.target.value as MeshPrimitive, subdivisions: 0 },
-            })
-          }
+          value={layer.shape.kind === 'mesh' ? layer.shape.primitive : layer.shape.kind}
+          onChange={(e) => update(layer.id, { shape: shapeFor(e.target.value) })}
         >
           <option value="cube">cube</option>
           <option value="icosphere">icosahedron</option>
@@ -84,8 +88,33 @@ function Inspector() {
           <option value="pyramid">pyramid</option>
           <option value="star">star</option>
           <option value="lissajous">lissajous</option>
+          <option value="spiral">spiral</option>
         </select>
       </label>
+      {layer.shape.kind === 'spiral' &&
+        (
+          [
+            ['turns', 1, 24],
+            ['arms', 1, 2],
+            ['lobes', 0, 12],
+          ] as const
+        ).map(([key, min, max]) => {
+          const sp = layer.shape as Extract<Shape, { kind: 'spiral' }>;
+          return (
+            <label key={key} className="field">
+              <span>{key}</span>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                step={1}
+                value={sp[key]}
+                onChange={(e) => update(layer.id, { shape: { ...sp, [key]: Number(e.target.value), depth: key === 'lobes' && sp.depth === 0 ? 0.5 : sp.depth } as Shape })}
+                aria-label={key}
+              />
+            </label>
+          );
+        })}
       <label className="field">
         <span>visible</span>
         <input type="checkbox" checked={layer.visible} onChange={(e) => update(layer.id, { visible: e.target.checked })} />
@@ -106,6 +135,12 @@ function Transport() {
   const layers = useStore((s) => s.project.layers);
   const selected = useStore((s) => s.selectedLayerId);
   const [output, setOutput] = useState<'mix' | 'solo' | 'multiplex'>('mix');
+  const track = useTrack((s) => s.info);
+  const trackPlaying = useTrack((s) => s.playing);
+  // The track stops itself at its end; keep the button in step.
+  useEffect(() => {
+    if (track && !trackPlaying) setAudio(false);
+  }, [track, trackPlaying]);
   const toggle = async () => {
     const scope = getScope();
     if (!scope) return;
@@ -123,9 +158,17 @@ function Transport() {
   return (
     <div className="transport">
       <button className="primary" onClick={toggle} aria-pressed={audio} data-testid="audio-toggle">
-        {audio ? '■ Stop' : '▶ Play'}
+        {audio ? '■ Stop' : track ? '▶ Play track' : '▶ Play'}
       </button>
-      <label>
+      {track && (
+        <span className="chip track-chip" data-testid="track-chip">
+          ♪ {track.name}{' '}
+          <button className="link" onClick={removeTrack} aria-label="Remove imported track">
+            ×
+          </button>
+        </span>
+      )}
+      <label hidden={track !== null}>
         Hear{' '}
         <select value={output} onChange={(e) => setOutput(e.target.value as 'mix' | 'solo' | 'multiplex')} aria-label="Audio output">
           <option value="mix">the song (all layers)</option>

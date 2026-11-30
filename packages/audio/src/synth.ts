@@ -26,6 +26,14 @@ export interface SeqVoice {
   lx2: number;
   ly1: number;
   ly2: number;
+  /** Detuned unison phases (up, down) and the sub-oscillator phase. */
+  ph2: number;
+  ph3: number;
+  subPh: number;
+  /** Ping-pong delay lines (allocated once; 1.5 s each). */
+  readonly dl: Float32Array;
+  readonly dr: Float32Array;
+  dpos: number;
 }
 
 export interface SeqVoiceParams {
@@ -37,6 +45,11 @@ export interface SeqVoiceParams {
   readonly gain: number;
   /** How the layer is drawn. Omitted = full-screen, processed signal (schema 0.3.0 look). */
   readonly picture?: Picture;
+  /**
+   * Follow an external level (0..1) instead of the voice's own envelope: the shape is drawn
+   * as a steady drone and its size tracks this value (imported tracks drive the picture).
+   */
+  readonly followLevel?: number;
 }
 
 /** Where and how a layer is drawn, independent of how it sounds. */
@@ -85,6 +98,10 @@ export const NEUTRAL_SYNTH: Synth = {
   pitchDecay: 0.05,
   noise: 0,
   level: 1,
+  duck: 0,
+  delay: 0,
+  detune: 0,
+  sub: 0,
 };
 const midiHz = (n: number): number => 440 * Math.pow(2, (n - 69) / 12);
 const coef = (seconds: number, sr: number): number => 1 - Math.exp(-1 / Math.max(1, seconds * sr));
@@ -106,6 +123,12 @@ export function createSeqVoice(sampleRate: number, seed = 1): SeqVoice {
     lx2: 0,
     ly1: 0,
     ly2: 0,
+    ph2: 0.33,
+    ph3: 0.71,
+    subPh: 0,
+    dl: new Float32Array(Math.ceil(sampleRate * 1.5)),
+    dr: new Float32Array(Math.ceil(sampleRate * 1.5)),
+    dpos: 0,
   };
 }
 
@@ -146,7 +169,8 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const s = p.synth;
   const sr = v.sampleRate;
   const osc = v.osc;
-  const sequenced = p.seq !== null && t.playing;
+  const following = p.followLevel !== undefined;
+  const sequenced = p.seq !== null && t.playing && !following;
   const sps = (sr * 60) / (t.bpm * 4);
   const aC = coef(s.attack / 3, sr);
   const dC = coef(s.decay / 3, sr);
@@ -158,6 +182,12 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const driveN = 1 / Math.tanh(driveK);
   const nyq = sr * 0.45;
   const pic = p.picture ?? DEFAULT_PICTURE;
+  const beatLen = sps * 4;
+  const duckTau = beatLen * 0.28;
+  const dlen = v.dl.length;
+  const dtime = Math.min(dlen - 1, Math.round(sps * 3)); // dotted 8th
+  const up = Math.pow(2, (s.detune * 18) / 1200);
+  const TWO_PI = 2 * Math.PI;
   if (!sequenced) {
     v.target = p.baseFreq;
     if (v.stage === 0 || v.stage === 3) v.stage = 1;
@@ -210,6 +240,17 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
         if (++osc.xfadePos >= osc.xfadeLen) osc.prev = null;
       }
     }
+    // Detuned unison (sound only): one voice sharp into the left, one flat into the right.
+    let ux = 0;
+    let uy = 0;
+    if (s.detune > 0 && tb) {
+      ux = read(tb.x, v.ph2) - x;
+      uy = read(tb.y, v.ph3) - y;
+      v.ph2 += (hz * up) / sr;
+      if (v.ph2 >= 1) v.ph2 -= 1;
+      v.ph3 += hz / up / sr;
+      if (v.ph3 >= 1) v.ph3 -= 1;
+    }
     osc.phase += hz / sr;
     if (osc.phase >= 1) {
       osc.phase -= 1;
@@ -261,13 +302,39 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
     y = y > 1 ? 1 : y < -1 ? -1 : y;
     // Accent headroom: plain steps sit lower when the patch uses accents.
     const accGain = sequenced ? 1 - 0.35 * s.accent + (v.accentOn ? 0.7 * s.accent : 0) : 1;
-    const amp = Math.min(1, v.env * s.level * accGain) * p.gain;
+    let amp = Math.min(1, v.env * s.level * accGain) * p.gain;
+    // Sidechain-style pump, keyed to the beat grid.
+    if (s.duck > 0 && t.playing) amp *= 1 - s.duck * Math.exp(-(abs % beatLen) / duckTau);
     const o = offset + i;
-    out.l[o] = x * amp;
-    out.r[o] = y * amp;
+    let al = x * amp;
+    let ar = y * amp;
+    if (s.detune > 0) {
+      al = (x + 0.5 * s.detune * ux) * amp;
+      ar = (y + 0.5 * s.detune * uy) * amp;
+    }
+    if (s.sub > 0) {
+      v.subPh += (v.freq * 0.5) / sr;
+      if (v.subPh >= 1) v.subPh -= 1;
+      const sub = Math.sin(TWO_PI * v.subPh) * s.sub * 0.6 * amp;
+      al += sub;
+      ar += sub;
+    }
+    if (s.delay > 0) {
+      // Ping-pong: the send goes left, the left tap feeds the right line and back.
+      const rp = (v.dpos - dtime + dlen) % dlen;
+      const tl = v.dl[rp]!;
+      const tr = v.dr[rp]!;
+      v.dl[v.dpos] = (al + ar) * 0.5 * s.delay + tr * 0.6;
+      v.dr[v.dpos] = tl * 0.7;
+      v.dpos = (v.dpos + 1) % dlen;
+      al += tl;
+      ar += tr;
+    }
+    out.l[o] = al > 1 ? 1 : al < -1 ? -1 : al;
+    out.r[o] = ar > 1 ? 1 : ar < -1 ? -1 : ar;
     // Picture: the clean shape, bent toward the processed signal by `warp`, sized by the
     // envelope (`pulse`) and placed in the scene. Kept on screen.
-    const vis = (1 - pic.pulse + pic.pulse * Math.min(1, v.env)) * pic.scale;
+    const vis = (1 - pic.pulse + pic.pulse * (following ? p.followLevel! : Math.min(1, v.env))) * pic.scale;
     const px = pic.x + (cx + (x - cx) * pic.warp) * vis;
     const py = pic.y + (cy + (y - cy) * pic.warp) * vis;
     out.vx[o] = px > 1 ? 1 : px < -1 ? -1 : px;

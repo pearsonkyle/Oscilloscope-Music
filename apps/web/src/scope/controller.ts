@@ -2,6 +2,7 @@ import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosp
 import { initialTier } from './device';
 import type { Layer } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
+import { getTrack, levelsFor, trackPlayer } from '../audio/track';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
 
 export interface ScopeStats {
@@ -13,6 +14,8 @@ export interface ScopeStats {
   width: number;
   height: number;
   audio: boolean;
+  /** An imported track is driving the picture. */
+  track: boolean;
   tier: Tier;
   tierLocked: boolean;
 }
@@ -89,13 +92,20 @@ export class ScopeController {
     this.sinceRetable = Infinity;
   }
 
+  /** Play: the imported track when there is one, else the layers' own song. */
   async startAudio(): Promise<void> {
+    if (getTrack()) {
+      await this.player.stop();
+      await trackPlayer.play(0);
+      return;
+    }
     await this.player.start();
     this.player.setTransport(this.bpm, true);
     this.sinceRetable = Infinity;
   }
 
   async stopAudio(): Promise<void> {
+    trackPlayer.stop();
     await this.player.stop();
   }
 
@@ -132,7 +142,10 @@ export class ScopeController {
       this.sinceRetable = 0;
       this.retable();
     }
-    const source: SampleSource = this.player.running ? ringSource(this.player) : this.local;
+    // With an imported track loaded, the picture follows it (at rest while it is stopped).
+    const track = getTrack();
+    this.local.setFollow(track ? (trackPlayer.playing ? levelsFor(track, this.layers, trackPlayer.position) : this.layers.map(() => 0.35)) : null);
+    const source: SampleSource = this.player.running && !track ? ringSource(this.player) : this.local;
     this.local.setFrameTime(dt);
     const n = Math.min(this.layers.length, MAX_LAYERS);
     for (let i = 0; i < n; i++) {
@@ -148,7 +161,8 @@ export class ScopeController {
       backend: this.engine.backend,
       width: this.canvas.width,
       height: this.canvas.height,
-      audio: this.player.running,
+      audio: this.player.running || trackPlayer.playing,
+      track: track !== null,
       tier: this.governor.tier,
       tierLocked: this.tierLocked,
     });
@@ -156,6 +170,7 @@ export class ScopeController {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
+    trackPlayer.stop();
     void this.player.close();
     this.engine.dispose();
   }

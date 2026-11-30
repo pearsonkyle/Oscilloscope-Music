@@ -9,8 +9,19 @@ export interface FrameRendererOptions {
   readonly bpm?: number;
   /** Master gain before the soft clipper. Default 0.5 (XY audio is loud). */
   readonly gain?: number;
+  readonly follow?: FollowTrack;
   /** How often wavetables are recomputed while spinning. Default 30 Hz, as live. */
   readonly retableHz?: number;
+}
+
+/** An imported track: it is the soundtrack, and its band levels drive each layer's size. */
+export interface FollowTrack {
+  readonly left: Float32Array;
+  readonly right: Float32Array;
+  /** Track sample that plays at video time 0. */
+  readonly startSample: number;
+  /** Level (0..1) for each layer at a track time in seconds. */
+  readonly levelsAt: (seconds: number) => readonly number[];
 }
 
 export interface RenderedFrame {
@@ -70,6 +81,8 @@ export class FrameRenderer {
     this.right.fill(0, 0, n);
     const active = this.layers.map((l) => l.visible);
     const bpm = this.opts.bpm ?? 128;
+    const follow = this.opts.follow;
+    const levels = follow ? follow.levelsAt((follow.startSample + start) / this.opts.sampleRate) : null;
     // Retable on a fixed sample grid, splitting the frame at each retable point.
     let pos = 0;
     while (pos < n) {
@@ -80,7 +93,7 @@ export class FrameRenderer {
       const chunk = Math.min(n - pos, this.nextRetable - (start + pos));
       const b = this.buf;
       this.layers.forEach((layer, li) => {
-        const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture };
+        const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture, followLevel: levels ? (levels[li] ?? 0) : undefined };
         renderSeqVoice(this.voices[li]!, params, { bpm, sample: start + pos, playing: true }, b, 0, chunk);
         const out = this.xyz[li]!;
         for (let k = 0; k < chunk; k++) {
@@ -94,9 +107,17 @@ export class FrameRenderer {
       });
       pos += chunk;
     }
-    for (let k = 0; k < n; k++) {
-      this.left[k] = mixSample(this.left[k]!, this.gain);
-      this.right[k] = mixSample(this.right[k]!, this.gain);
+    if (follow) {
+      const o = follow.startSample + start;
+      for (let k = 0; k < n; k++) {
+        this.left[k] = follow.left[o + k] ?? 0;
+        this.right[k] = follow.right[o + k] ?? 0;
+      }
+    } else {
+      for (let k = 0; k < n; k++) {
+        this.left[k] = mixSample(this.left[k]!, this.gain);
+        this.right[k] = mixSample(this.right[k]!, this.gain);
+      }
     }
     return { frames: n, xyz: this.xyz, left: this.left, right: this.right, active };
   }

@@ -36,6 +36,7 @@ export class LocalSource implements SampleSource {
   /** Sample clock of the silent preview, so sequenced layers pulse even before audio starts. */
   private sample = 0;
   private advanced = false;
+  private follow: readonly number[] | null = null;
   private dt = 1 / 60;
 
   constructor(
@@ -50,6 +51,11 @@ export class LocalSource implements SampleSource {
     if (this.advanced) this.sample += this.frames();
     this.advanced = false;
     this.dt = Math.min(0.1, Math.max(0, dtSec));
+  }
+
+  /** Levels (0..1 per layer) from an imported track, or null to play the layers' own patterns. */
+  setFollow(levels: readonly number[] | null): void {
+    this.follow = levels;
   }
 
   setBpm(bpm: number): void {
@@ -72,7 +78,7 @@ export class LocalSource implements SampleSource {
     const l = this.layers[layer];
     if (!v?.osc.table || !l) return 0;
     const n = this.frames();
-    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
+    renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture, followLevel: this.follow ? (this.follow[layer] ?? 0) : undefined }, { bpm: this.bpm, sample: this.sample, playing: true }, this.buf, 0, n);
     this.advanced = true;
     const b = this.buf;
     for (let i = 0; i < n; i++) {

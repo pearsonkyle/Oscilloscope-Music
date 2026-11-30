@@ -75,7 +75,7 @@ export function ScopeViewport() {
         {error
           ? `renderer error: ${error}`
           : stats
-            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.audio ? 'audio: live' : 'audio: preview'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
+            ? `${stats.fps.toFixed(0)} fps (low ${stats.low.toFixed(0)})  ${stats.backend}  ${stats.width}×${stats.height}\n${stats.segments} seg/frame  path ${stats.pathMs.toFixed(2)} ms  ${stats.track ? (stats.audio ? 'audio: track' : 'audio: track (stopped)') : stats.audio ? 'audio: live' : 'audio: preview'}\nquality: ${stats.tier}${stats.tierLocked ? ' (locked)' : ' (auto)'}`
             : 'starting renderer…'}
       </div>
     </div>

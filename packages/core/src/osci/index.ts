@@ -10,3 +10,4 @@ export * from './resample.js';
 export * from './pipeline.js';
 export * from './lissajous.js';
 export * from './shape-table.js';
+export * from './spiral.js';

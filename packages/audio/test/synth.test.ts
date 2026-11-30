@@ -155,3 +155,61 @@ describe('picture path (coherent visuals)', () => {
     expect(bad(o)).toBe(false);
   });
 });
+
+describe('modern sound: pump, delay, width, sub', () => {
+  const hold = { sustain: 1, decay: 0.3 };
+  it('duck pumps the level down on every beat and lets it back up', () => {
+    const o = render({ synth: { ...hold, duck: 0.8 } }, 2 * 4 * SPS);
+    const beat = 4 * SPS;
+    expect(rms(o.l, beat + 200, beat + 1200)).toBeLessThan(0.45 * rms(o.l, 2 * beat - 3000, 2 * beat - 1000));
+    // The picture does not pump: only the sound does.
+    expect(rms(o.vx, beat + 200, beat + 1200)).toBeGreaterThan(0.9 * rms(o.vx, 2 * beat - 3000, 2 * beat - 1000));
+  });
+  it('delay leaves echoes after the note, bouncing between left and right', () => {
+    const p = { seq: seq('A3 . . . . . . . . . . . . . . .'), synth: { decay: 0.05, sustain: 0, release: 0.01 } };
+    const dry = render(p, 12 * SPS);
+    const wet = render({ ...p, synth: { ...p.synth, delay: 0.6 } }, 12 * SPS);
+    // Dotted-8th = 3 steps: first echo around step 3, second around step 6.
+    expect(rms(dry.l, 3 * SPS, 4 * SPS)).toBeLessThan(0.002);
+    const e1L = rms(wet.l, 3 * SPS, 4 * SPS);
+    const e1R = rms(wet.r, 3 * SPS, 4 * SPS);
+    const e2L = rms(wet.l, 6 * SPS, 7 * SPS);
+    const e2R = rms(wet.r, 6 * SPS, 7 * SPS);
+    expect(Math.max(e1L, e1R)).toBeGreaterThan(0.01);
+    expect(e1L > e1R).not.toBe(e2L > e2R); // ping-pong
+    expect(Math.max(e2L, e2R)).toBeLessThan(Math.max(e1L, e1R)); // decays
+    expect(bad(wet)).toBe(false);
+    // Echoes are sound only.
+    expect(Array.from(wet.vx.slice(0, 2000))).toEqual(Array.from(dry.vx.slice(0, 2000)));
+  });
+  it('detune widens the stereo image and stays bounded', () => {
+    const narrow = render({ synth: hold }, 9600);
+    const wide = render({ synth: { ...hold, detune: 0.8 } }, 9600);
+    const side = (o: { l: Float32Array; r: Float32Array }) => {
+      const d = new Float32Array(o.l.length).map((_, i) => o.l[i]! - o.r[i]!);
+      return rms(d, 2400);
+    };
+    const mono = (o: { l: Float32Array; r: Float32Array }) => rms(new Float32Array(o.l.length).map((_, i) => o.l[i]! + o.r[i]!), 2400);
+    // A circle has L and R 90° apart; detune must change the relationship over time.
+    expect(Math.abs(side(wide) / mono(wide) - side(narrow) / mono(narrow))).toBeGreaterThan(0.02);
+    expect(bad(wide)).toBe(false);
+  });
+  it('sub adds a sine an octave down, equal in both channels', () => {
+    const plain = render({ baseFreq: 220, synth: { ...hold, level: 0.5 } }, 9600);
+    const sub = render({ baseFreq: 220, synth: { ...hold, level: 0.5, sub: 1 } }, 9600);
+    const dL = new Float32Array(9600).map((_, i) => sub.l[i]! - plain.l[i]!);
+    const dR = new Float32Array(9600).map((_, i) => sub.r[i]! - plain.r[i]!);
+    expect(rms(dL, 2400)).toBeGreaterThan(0.1);
+    for (let i = 2400; i < 9600; i += 97) expect(dL[i]!).toBeCloseTo(dR[i]!, 5);
+    // 110 Hz: about 2 zero crossings per 436 samples.
+    let z = 0;
+    for (let i = 2401; i < 9600; i++) if (dL[i - 1]! < 0 !== dL[i]! < 0) z++;
+    expect(z).toBeGreaterThanOrEqual(31);
+    expect(z).toBeLessThanOrEqual(35);
+  });
+  it('defaults leave the sound exactly as before', () => {
+    const a = render({ seq: seq('A2 C3 . E3') }, 2 * SPS);
+    const b = render({ seq: seq('A2 C3 . E3'), synth: { duck: 0, delay: 0, detune: 0, sub: 0 } }, 2 * SPS);
+    expect(Array.from(a.l)).toEqual(Array.from(b.l));
+  });
+});

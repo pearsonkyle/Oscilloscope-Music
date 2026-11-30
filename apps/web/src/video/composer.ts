@@ -1,7 +1,8 @@
 import { ScopeEngine, TIERS } from '@phosphor/engine';
 import { FrameRenderer, type RenderedFrame } from '@phosphor/audio';
 import { formatSize, frameCount, layoutFrame, spectrumBands, type FrameLayout, type Layer, type Project, type Size, type VideoSettings } from '@phosphor/core';
-import { drawBackground, drawGraticule, drawLegend, drawNoteRoll, drawProgress, drawScopeFrame, drawSpectrum, drawTitle, type FrameInfo } from './overlays';
+import { getTrack, levelsFor, TRACK_SAMPLE_RATE, useTrack } from '../audio/track';
+import { drawBackground, drawGraticule, drawLegend, drawNoteRoll, drawTrackLanes, drawProgress, drawScopeFrame, drawSpectrum, drawTitle, type FrameInfo } from './overlays';
 
 const MAX_LAYERS = 4;
 const BANDS = 32;
@@ -74,7 +75,10 @@ export class VideoComposer {
   }
 
   private newRenderer(): FrameRenderer {
-    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm });
+    const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
+    const start = Math.round(useTrack.getState().exportStartSec * this.sampleRate);
+    const follow = track ? { left: track.left, right: track.right, startSample: start, levelsAt: (sec: number) => levelsFor(track, this.layers, sec) } : undefined;
+    return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow });
   }
 
   /** True once every frame has been drawn (the preview rewinds then). */
@@ -132,7 +136,11 @@ export class VideoComposer {
     drawScopeFrame(ctx, L.scope);
     if (L.title) drawTitle(ctx, L.title, s.title || this.project.name, s.artist, info);
     if (L.legend) drawLegend(ctx, L.legend, this.layers);
-    if (L.noteRoll) {
+    const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
+    if (L.noteRoll && track) {
+      const start = useTrack.getState().exportStartSec;
+      drawTrackLanes(ctx, L.noteRoll, this.layers, info, (sec) => levelsFor(track, this.layers, start + sec));
+    } else if (L.noteRoll) {
       // A gentle swell on each beat (well under the 3 flashes/s limit: it never goes dark).
       const beat = (t * this.project.bpm) / 60;
       const pulse = 0.8 + 0.2 * Math.exp(-(beat - Math.floor(beat)) * 5);

@@ -200,3 +200,14 @@ pre.log { background: var(--bg-0); border: 1px solid var(--line); padding: 8px; 
 .step:not(.rest) { background: rgb(57 255 136 / 0.14); border-color: rgb(57 255 136 / 0.5); }
 .step.accent { box-shadow: inset 0 -3px 0 var(--drums); }
 .step.slide { border-right: 3px solid var(--bass); }
+
+/* Import page */
+.import-page { max-width: 720px; }
+.import-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.dropzone { border: 2px dashed var(--line); border-radius: 12px; padding: 28px 16px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.dropzone.over { border-color: var(--phosphor); background: rgb(57 255 136 / 0.06); }
+.dropzone.busy { opacity: 0.7; }
+.track-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 16px; padding: 12px; border: 1px solid var(--phosphor); border-radius: 10px; background: var(--bg-1); }
+.tempo-field { max-width: 260px; margin-top: 12px; }
+.track-chip { color: var(--phosphor); border-color: var(--phosphor); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.link { background: none; border: none; color: inherit; padding: 0 4px; min-height: 0; }
