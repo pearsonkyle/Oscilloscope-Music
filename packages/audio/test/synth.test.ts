@@ -25,7 +25,9 @@ const peak = (a: Float32Array, from = 0, to = a.length) => {
   for (let i = from; i < to; i++) m = Math.max(m, Math.abs(a[i]!));
   return m;
 };
-const bad = (o: Record<string, Float32Array>) => Object.values(o).some((a) => a.some((x) => !Number.isFinite(x) || Math.abs(x) > 1.0001));
+/** Out of range or broken. NaN is allowed in the picture only (pen up while silent). */
+const bad = (o: Record<string, Float32Array>) =>
+  Object.entries(o).some(([k, a]) => a.some((x) => (Number.isNaN(x) ? !(k === 'vx' || k === 'vy') : !Number.isFinite(x) || Math.abs(x) > 1.0001)));
 const seq = (p: string, gate = 0.5): Sequence => ({ steps: parsePattern(p), gate });
 
 describe('sequenced synth voice', () => {
@@ -36,12 +38,12 @@ describe('sequenced synth voice', () => {
     expect(bad(o)).toBe(false);
   });
 
-  it('rests are silent, notes sound, and the shape shrinks (not vanishes) between notes', () => {
+  it('rests are silent, notes sound, and the beam lifts while the layer is silent', () => {
     const o = render({ seq: seq('A2 . . .'), synth: { decay: 0.05, sustain: 0, release: 0.01 } }, 4 * SPS);
     expect(rms(o.l, 0, 2000)).toBeGreaterThan(0.2);
     expect(rms(o.l, 2 * SPS, 4 * SPS)).toBeLessThan(0.01);
-    // Visual floor keeps a small figure on screen instead of a burning dot.
-    expect(rms(o.vx, 2 * SPS, 4 * SPS)).toBeGreaterThan(0.1);
+    // Nothing heard, nothing drawn: no dot burnt into the centre.
+    for (let i = 2 * SPS; i < 4 * SPS; i += 50) expect(o.vx[i]).toBeNaN();
   });
 
   it('kick pitch drop: the hit starts higher and falls', () => {
@@ -76,8 +78,8 @@ describe('sequenced synth voice', () => {
   it('noise hits fuzz the picture', () => {
     const clean = render({ seq: seq('A4 . . .'), synth: { decay: 0.05, sustain: 0 } }, SPS);
     const noisy = render({ seq: seq('A4 . . .'), synth: { decay: 0.05, sustain: 0, noise: 1 } }, SPS);
-    const diff = new Float32Array(SPS).map((_, i) => noisy.vx[i]! - clean.vx[i]!);
-    expect(rms(diff, 0, 1000)).toBeGreaterThan(0.05);
+    const diff = new Float32Array(1000).map((_, i) => noisy.vx[i]! - clean.vx[i]!);
+    expect(rms(diff)).toBeGreaterThan(0.05);
   });
 
   it('is sample-accurate across block boundaries and transport offsets', () => {
@@ -119,7 +121,7 @@ describe('worklet defaults', () => {
   });
 });
 
-describe('picture path (coherent visuals)', () => {
+describe('picture = sound (the trace is the layer\'s own L/R waveform)', () => {
   const R = 0.8; // the test Lissajous table has amplitude 0.8
   const acid = { cutoff: 0.1, resonance: 0.9, envMod: 0.8, drive: 0.8, noise: 0.3, sustain: 1 };
   const circleErr = (o: { vx: Float32Array; vy: Float32Array }, cx: number, cy: number, r: number, from: number) => {
@@ -127,32 +129,87 @@ describe('picture path (coherent visuals)', () => {
     for (let i = from; i < o.vx.length; i++) worst = Math.max(worst, Math.abs(Math.hypot(o.vx[i]! - cx, o.vy[i]! - cy) - r));
     return worst;
   };
-  it('warp 0 draws the clean shape even under a screaming filter, drive and noise', () => {
-    const o = render({ synth: acid, picture: { x: 0, y: 0, scale: 1, pulse: 0, warp: 0 } }, 4800);
-    expect(circleErr(o, 0, 0, R, 600)).toBeLessThan(0.01);
-    // The sound is still processed.
-    let diff = 0;
-    for (let i = 600; i < 4800; i++) diff = Math.max(diff, Math.abs(o.l[i]! - o.vx[i]!));
-    expect(diff).toBeGreaterThan(0.1);
+  const sameSignal = (o: ReturnType<typeof render>, x = 0, y = 0) => {
+    let worst = 0;
+    let drawn = 0;
+    for (let i = 0; i < o.l.length; i++) {
+      if (Number.isNaN(o.vx[i]!)) {
+        expect(Math.abs(o.l[i]!)).toBeLessThan(0.02);
+        continue;
+      }
+      drawn++;
+      worst = Math.max(worst, Math.abs(o.vx[i]! - x - o.l[i]!), Math.abs(o.vy[i]! - y - o.r[i]!));
+    }
+    return { worst, drawn };
+  };
+  it('under a screaming filter, drive and noise the picture is exactly the sound', () => {
+    const { worst, drawn } = sameSignal(render({ synth: acid }, 4800));
+    expect(drawn).toBeGreaterThan(4000);
+    expect(worst).toBeLessThan(1e-6);
   });
-  it('warp 1 shows the processed signal (the old behaviour)', () => {
-    const o = render({ synth: acid, picture: { x: 0, y: 0, scale: 1, pulse: 0, warp: 1 } }, 4800);
-    expect(circleErr(o, 0, 0, R, 600)).toBeGreaterThan(0.1);
+  it('a full pattern with every effect on draws exactly what plays', () => {
+    const o = render({ seq: seq('A1> A2~ C2 . A1> D#2~ . G1'), synth: { ...acid, sustain: 0.2, decay: 0.1, accent: 1, pitchDrop: 12, duck: 0.6, delay: 0.5, detune: 0.7, sub: 0.6 }, picture: { x: 0, y: 0, scale: 0.6 } }, 8 * SPS);
+    const { worst, drawn } = sameSignal(o);
+    expect(drawn).toBeGreaterThan(SPS);
+    expect(worst).toBeLessThan(1e-6);
   });
-  it('place moves and sizes the shape', () => {
-    const o = render({ picture: { x: 0.5, y: -0.25, scale: 0.3, pulse: 0, warp: 0 } }, 2400);
-    expect(circleErr(o, 0.5, -0.25, 0.3 * R, 600)).toBeLessThan(0.01);
+  it('position moves the trace (a DC offset) and is not heard', () => {
+    const here = render({ picture: { x: 0, y: 0, scale: 0.3 } }, 2400);
+    const there = render({ picture: { x: 0.5, y: -0.25, scale: 0.3 } }, 2400);
+    expect(Array.from(there.l)).toEqual(Array.from(here.l));
+    expect(circleErr(there, 0.5, -0.25, 0.3 * R, 600)).toBeLessThan(0.01);
+    expect(sameSignal(there, 0.5, -0.25).worst).toBeLessThan(1e-6);
   });
-  it('pulse sets how far the shape shrinks between hits', () => {
-    const p = { seq: seq('A2 . . .'), synth: { decay: 0.03, sustain: 0, release: 0.01 } };
-    const deep = render({ ...p, picture: { x: 0, y: 0, scale: 1, pulse: 1, warp: 0 } }, 4 * SPS);
-    const shallow = render({ ...p, picture: { x: 0, y: 0, scale: 1, pulse: 0.2, warp: 0 } }, 4 * SPS);
-    expect(peak(deep.vx, 3 * SPS)).toBeLessThan(0.02);
-    expect(peak(shallow.vx, 3 * SPS)).toBeCloseTo(0.8 * R, 2);
+  it('size is loudness: half the size is half the amplitude, heard and seen', () => {
+    const big = render({ picture: { x: 0, y: 0, scale: 1 } }, 4800);
+    const half = render({ picture: { x: 0, y: 0, scale: 0.5 } }, 4800);
+    expect(rms(half.l, 2400) / rms(big.l, 2400)).toBeCloseTo(0.5, 3);
+    expect(circleErr(half, 0, 0, 0.5 * R, 600)).toBeLessThan(0.01);
+  });
+  it('the filter is key-tracked: the same cutoff shapes low and high notes alike', () => {
+    const lo = render({ baseFreq: 110, synth: { cutoff: 0.3, resonance: 0.5 } }, 9600);
+    const hi = render({ baseFreq: 440, synth: { cutoff: 0.3, resonance: 0.5 } }, 9600);
+    expect(rms(hi.l, 4800) / rms(lo.l, 4800)).toBeGreaterThan(0.95);
+    expect(rms(hi.l, 4800) / rms(lo.l, 4800)).toBeLessThan(1.05);
+  });
+  it('every sound control changes the picture as well as the sound', () => {
+    const base = { seq: seq('A2> . A2~ C3 . . A2 .'), synth: { cutoff: 0.5, resonance: 0.3, envMod: 0.3, decay: 0.15, sustain: 0.2, accent: 0.3, glide: 0.02 } };
+    const changes: Partial<Synth>[] = [
+      { cutoff: 0.15 },
+      { resonance: 0.9 },
+      { envMod: 0.9 },
+      { decay: 0.6 },
+      { accent: 1 },
+      { glide: 0.2 },
+      { drive: 0.8 },
+      { noise: 0.6 },
+      { pitchDrop: 24 },
+      { level: 0.4 },
+      { duck: 0.8 },
+      { delay: 0.6 },
+      { detune: 0.8 },
+      { sub: 0.8 },
+    ];
+    const a = render(base, 8 * SPS);
+    const diff = (p: Float32Array, q: Float32Array) => {
+      let s = 0;
+      for (let i = 0; i < p.length; i++) {
+        const d = (Number.isNaN(p[i]!) ? 0 : p[i]!) - (Number.isNaN(q[i]!) ? 0 : q[i]!);
+        s += d * d;
+      }
+      return Math.sqrt(s / p.length);
+    };
+    for (const c of changes) {
+      const b = render({ ...base, synth: { ...base.synth, ...c } }, 8 * SPS);
+      const heard = diff(a.l, b.l) + diff(a.r, b.r);
+      const seen = diff(a.vx, b.vx) + diff(a.vy, b.vy);
+      expect(heard, `${Object.keys(c)[0]} is heard`).toBeGreaterThan(0.002);
+      expect(seen, `${Object.keys(c)[0]} is seen`).toBeGreaterThan(0.002);
+    }
   });
   it('the picture never leaves the screen', () => {
-    const o = render({ synth: acid, picture: { x: 0.9, y: 0.9, scale: 1, pulse: 0.5, warp: 1 } }, 4800);
-    expect(bad(o)).toBe(false);
+    const o = render({ synth: acid, picture: { x: 0.9, y: 0.9, scale: 1 } }, 4800);
+    expect(Object.values(o).some((a) => a.some((x) => Number.isFinite(x) && Math.abs(x) > 1.0001))).toBe(false);
   });
 });
 
@@ -162,8 +219,8 @@ describe('modern sound: pump, delay, width, sub', () => {
     const o = render({ synth: { ...hold, duck: 0.8 } }, 2 * 4 * SPS);
     const beat = 4 * SPS;
     expect(rms(o.l, beat + 200, beat + 1200)).toBeLessThan(0.45 * rms(o.l, 2 * beat - 3000, 2 * beat - 1000));
-    // The picture does not pump: only the sound does.
-    expect(rms(o.vx, beat + 200, beat + 1200)).toBeGreaterThan(0.9 * rms(o.vx, 2 * beat - 3000, 2 * beat - 1000));
+    // The picture pumps with it.
+    expect(rms(o.vx, beat + 200, beat + 1200)).toBeLessThan(0.45 * rms(o.vx, 2 * beat - 3000, 2 * beat - 1000));
   });
   it('delay leaves echoes after the note, bouncing between left and right', () => {
     const p = { seq: seq('A3 . . . . . . . . . . . . . . .'), synth: { decay: 0.05, sustain: 0, release: 0.01 } };
@@ -179,8 +236,9 @@ describe('modern sound: pump, delay, width, sub', () => {
     expect(e1L > e1R).not.toBe(e2L > e2R); // ping-pong
     expect(Math.max(e2L, e2R)).toBeLessThan(Math.max(e1L, e1R)); // decays
     expect(bad(wet)).toBe(false);
-    // Echoes are sound only.
-    expect(Array.from(wet.vx.slice(0, 2000))).toEqual(Array.from(dry.vx.slice(0, 2000)));
+    // The echoes are drawn too: the beam is lit where the dry note was already silent.
+    expect(wet.vx.slice(3 * SPS, 4 * SPS).some((x) => !Number.isNaN(x))).toBe(true);
+    expect(dry.vx.slice(3 * SPS, 4 * SPS).every((x) => Number.isNaN(x))).toBe(true);
   });
   it('detune widens the stereo image and stays bounded', () => {
     const narrow = render({ synth: hold }, 9600);

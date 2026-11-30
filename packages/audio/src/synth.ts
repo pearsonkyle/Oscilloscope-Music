@@ -36,6 +36,8 @@ export interface SeqVoice {
   dpos: number;
   /** Smoothed gain (5 ms), so a layer switched on or off by the story never clicks. -1 = not started. */
   gainS: number;
+  /** Peak follower of the layer's output (20 ms release): below IDLE_LEVEL the beam is lifted. */
+  level: number;
 }
 
 export interface SeqVoiceParams {
@@ -45,28 +47,20 @@ export interface SeqVoiceParams {
   readonly baseFreq: number;
   /** 0 = hidden / muted. */
   readonly gain: number;
-  /** How the layer is drawn. Omitted = full-screen, processed signal (schema 0.3.0 look). */
+  /** Where the trace sits and its size (= amplitude). Omitted = centred, full size. */
   readonly picture?: Picture;
-  /**
-   * Follow an external level (0..1) instead of the voice's own envelope: the shape is drawn
-   * as a steady drone and its size tracks this value (imported tracks drive the picture).
-   */
-  readonly followLevel?: number;
 }
 
-/** Where and how a layer is drawn, independent of how it sounds. */
+/** Where a layer sits in the scene and how big it is. Size is also its loudness. */
 export interface Picture {
-  /** Centre in scope space (-1..1) and size (1 = full screen). */
+  /** Centre in scope space (-1..1): a DC offset, seen but not heard. */
   readonly x: number;
   readonly y: number;
+  /** Amplitude: 1 fills the screen at full level. Scales sound and picture together. */
   readonly scale: number;
-  /** 0 = steady size, 1 = shrinks to nothing between hits. */
-  readonly pulse: number;
-  /** 0 = clean drawn shape, 1 = the filtered / driven / noisy signal. */
-  readonly warp: number;
 }
 
-const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.7, warp: 1 };
+const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1 };
 
 export interface Transport {
   readonly bpm: number;
@@ -89,6 +83,14 @@ export interface SeqVoiceOut {
 export const FLAG_WRAP = 1;
 /** The layer has nothing to draw on this sample (hidden, or shrunk to a point). */
 export const FLAG_IDLE = 2;
+
+/** Cutoff 1 lets through 2^8 = 256 harmonics of the note; cutoff 0 only the fundamental. */
+export const KEYTRACK_OCTAVES = 8;
+/**
+ * Below this output level a layer is silent and the beam is lifted (NaN = pen up), so a fading
+ * note does not burn a dot into the screen. Silent = nothing drawn; sound and picture agree.
+ */
+export const IDLE_LEVEL = 0.01;
 
 
 /** Same values as core's DEFAULT_SYNTH (a test keeps them equal): an open, sustained drone. */
@@ -139,6 +141,7 @@ export function createSeqVoice(sampleRate: number, seed = 1): SeqVoice {
     dr: new Float32Array(Math.ceil(sampleRate * 1.5)),
     dpos: 0,
     gainS: -1,
+    level: 0,
   };
 }
 
@@ -181,8 +184,7 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const gainK = 1 - Math.exp(-1 / (0.005 * sr));
   if (v.gainS < 0) v.gainS = p.gain;
   const osc = v.osc;
-  const following = p.followLevel !== undefined;
-  const sequenced = p.seq !== null && t.playing && !following;
+  const sequenced = p.seq !== null && t.playing;
   const sps = (sr * 60) / (t.bpm * 4);
   const aC = coef(s.attack / 3, sr);
   const dC = coef(s.decay / 3, sr);
@@ -194,6 +196,7 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
   const driveN = 1 / Math.tanh(driveK);
   const nyq = sr * 0.45;
   const pic = p.picture ?? DEFAULT_PICTURE;
+  const levelK = Math.exp(-1 / (0.02 * sr));
   const beatLen = sps * 4;
   const duckTau = beatLen * 0.28;
   const dlen = v.dl.length;
@@ -271,8 +274,6 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
       osc.wraps++;
       wrapped = FLAG_WRAP;
     }
-    const cx = x;
-    const cy = y;
     // Noise burst follows the envelope.
     if (s.noise > 0) {
       v.rng ^= v.rng << 13;
@@ -287,11 +288,14 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
       x = x * (1 - amt) + n1 * amt;
       y = y * (1 - amt) + n2 * amt;
     }
-    // Resonant low-pass (TPT state-variable), opened by the envelope and accents.
+    // Resonant low-pass (TPT state-variable), opened by the envelope and accents. Key-tracked:
+    // the cutoff is a number of harmonics of the note being played, so a given setting rounds
+    // a shape the same way on every note (the picture stays readable) and sounds the same
+    // brightness up and down the keyboard.
     const acc = v.accentOn ? s.accent : 0;
     const c = Math.min(1, s.cutoff + s.envMod * v.env * (1 + acc) * 0.6);
     if (c < 0.999 || s.resonance > 0) {
-      const fc = Math.min(nyq, 40 * Math.pow(450, c));
+      const fc = Math.min(nyq, Math.max(20, hz * Math.pow(2, KEYTRACK_OCTAVES * c)));
       const g = Math.tan((Math.PI * fc) / sr);
       const a1 = 1 / (1 + g * (g + k));
       const a2 = g * a1;
@@ -318,7 +322,8 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
     // Accent headroom: plain steps sit lower when the patch uses accents.
     const accGain = sequenced ? 1 - 0.35 * s.accent + (v.accentOn ? 0.7 * s.accent : 0) : 1;
     v.gainS += (p.gain - v.gainS) * gainK;
-    let amp = Math.min(1, v.env * s.level * accGain) * v.gainS;
+    // Size is amplitude: a bigger shape is a louder layer, exactly as on a scope.
+    let amp = Math.min(1, v.env * s.level * accGain) * v.gainS * pic.scale;
     // Sidechain-style pump, keyed to the beat grid.
     if (s.duck > 0 && t.playing) amp *= 1 - s.duck * Math.exp(-(abs % beatLen) / duckTau);
     const o = offset + i;
@@ -346,16 +351,21 @@ export function renderSeqVoice(v: SeqVoice, p: SeqVoiceParams, t: Transport, out
       al += tl;
       ar += tr;
     }
-    out.l[o] = al > 1 ? 1 : al < -1 ? -1 : al;
-    out.r[o] = ar > 1 ? 1 : ar < -1 ? -1 : ar;
-    // Picture: the clean shape, bent toward the processed signal by `warp`, sized by the
-    // envelope (`pulse`) and placed in the scene. Kept on screen.
-    const vis = (1 - pic.pulse + pic.pulse * (following ? p.followLevel! : Math.min(1, v.env))) * pic.scale;
-    const px = pic.x + (cx + (x - cx) * pic.warp) * vis;
-    const py = pic.y + (cy + (y - cy) * pic.warp) * vis;
-    out.vx[o] = px > 1 ? 1 : px < -1 ? -1 : px;
-    out.vy[o] = py > 1 ? 1 : py < -1 ? -1 : py;
+    al = al > 1 ? 1 : al < -1 ? -1 : al;
+    ar = ar > 1 ? 1 : ar < -1 ? -1 : ar;
+    out.l[o] = al;
+    out.r[o] = ar;
+    // Picture = sound. The trace is this layer's own left/right signal (X = left, Y = right),
+    // moved to its place in the scene. Position is the only thing you see and cannot hear (it is
+    // a DC offset, which speakers do not reproduce).
+    const px = pic.x + al;
+    const py = pic.y + ar;
+    const m = Math.max(Math.abs(al), Math.abs(ar));
+    v.level = m > v.level ? m : v.level * levelK;
+    const idle = v.level < IDLE_LEVEL || p.gain === 0;
+    out.vx[o] = idle ? Number.NaN : px > 1 ? 1 : px < -1 ? -1 : px;
+    out.vy[o] = idle ? Number.NaN : py > 1 ? 1 : py < -1 ? -1 : py;
     out.vz[o] = z;
-    if (flags) flags[o] = wrapped | (vis < 0.02 || p.gain === 0 ? FLAG_IDLE : 0);
+    if (flags) flags[o] = wrapped | (idle ? FLAG_IDLE : 0);
   }
 }

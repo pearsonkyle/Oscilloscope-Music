@@ -37,7 +37,7 @@ test('hiding all layers clears the scope (persistence decays)', async ({ page })
   await expect(page.getByTestId('fps-overlay')).toContainText('fps', { timeout: 20_000 });
   for (const id of ['layer_drums', 'layer_bass', 'layer_vocals', 'layer_other']) {
     await page.getByTestId(`layer-${id}`).click();
-    await page.getByRole('checkbox', { name: /^visible$/ }).or(page.locator('label.field:has-text("visible") input')).first().uncheck();
+    await page.getByRole("checkbox", { name: "on", exact: true }).uncheck();
   }
   await page.waitForTimeout(2500);
   expect(await litFraction(page)).toBeLessThan(0.002);

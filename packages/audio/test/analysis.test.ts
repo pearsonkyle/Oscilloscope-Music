@@ -56,30 +56,50 @@ describe('track analysis', () => {
 });
 
 describe('FrameRenderer following a track', () => {
-  it('uses the track as the soundtrack and the band levels as each layer\'s pulse', () => {
-    const layers = demoProject().layers.map((l) => ({ ...l, picture: { ...l.picture, pulse: 1, warp: 0, scale: 1 } }));
-    const left = new Float32Array(SR).fill(0.25);
-    const right = new Float32Array(SR).fill(-0.25);
-    const levels = [1, 0, 0.5, 0];
-    const r = new FrameRenderer(layers, { sampleRate: SR, fps: 30, follow: { left, right, startSample: 100, levelsAt: () => levels } });
+  it('at full size the soundtrack is the track, and each layer draws its own band of it', () => {
+    const layers = demoProject().layers.map((l) => ({ ...l, picture: { ...l.picture, x: 0, y: 0, scale: 1 } }));
+    const left = Float32Array.from({ length: SR }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 55 * i) / SR) + 0.2 * Math.sin((2 * Math.PI * 6000 * i) / SR));
+    const right = Float32Array.from({ length: SR }, (_, i) => 0.3 * Math.cos((2 * Math.PI * 55 * i) / SR) - 0.2 * Math.sin((2 * Math.PI * 6000 * i) / SR));
+    const r = new FrameRenderer(layers, { sampleRate: SR, fps: 30, follow: { left, right, startSample: 12000 } });
     r.renderFrame(0);
     const f = r.renderFrame(1);
-    expect(f.left[0]).toBeCloseTo(0.25, 6);
-    expect(f.right[10]).toBeCloseTo(-0.25, 6);
+    const at = 12000 + 1600;
+    for (let k = 0; k < f.frames; k += 37) {
+      expect(f.left[k]).toBeCloseTo(left[at + k]!, 5);
+      expect(f.right[k]).toBeCloseTo(right[at + k]!, 5);
+    }
     const size = (xyz: Float32Array) => {
       let m = 0;
-      for (let k = 0; k < f.frames * 3; k += 3) m = Math.max(m, Math.hypot(xyz[k]!, xyz[k + 1]!));
+      for (let k = 0; k < f.frames * 3; k += 3) if (!Number.isNaN(xyz[k]!)) m = Math.max(m, Math.hypot(xyz[k]!, xyz[k + 1]!));
       return m;
     };
-    expect(size(f.xyz[0]!)).toBeGreaterThan(0.6);
-    expect(size(f.xyz[1]!)).toBeLessThan(0.02);
-    expect(size(f.xyz[2]!)).toBeGreaterThan(0.25);
-    expect(size(f.xyz[2]!)).toBeLessThan(size(f.xyz[0]!) * 0.75);
+    const drums = layers.findIndex((l) => l.id.includes('drums'));
+    const other = layers.findIndex((l) => l.id.includes('other'));
+    expect(size(f.xyz[drums]!)).toBeGreaterThan(0.25); // the 55 Hz circle
+    expect(size(f.xyz[other]!)).toBeGreaterThan(0.15); // the 6 kHz line
+    // Sum of the traces = the soundtrack.
+    for (let k = 0; k < f.frames; k += 41) {
+      let sx = 0;
+      for (const xyz of f.xyz) if (!Number.isNaN(xyz[k * 3]!)) sx += xyz[k * 3]!;
+      expect(sx).toBeCloseTo(f.left[k]!, 4);
+    }
+  });
+  it('a smaller layer is a quieter band: size turns that part of the track down', () => {
+    const left = Float32Array.from({ length: SR }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 55 * i) / SR));
+    const base = demoProject().layers.map((l) => ({ ...l, picture: { ...l.picture, scale: 1 } }));
+    const quiet = base.map((l) => ({ ...l, picture: { ...l.picture, scale: 0.25 } }));
+    const rms = (ls: typeof base) => {
+      const f = new FrameRenderer(ls, { sampleRate: SR, fps: 30, follow: { left, right: left, startSample: 12000 } }).renderFrame(0);
+      let s = 0;
+      for (let k = 0; k < f.frames; k++) s += f.left[k]! ** 2;
+      return Math.sqrt(s / f.frames);
+    };
+    expect(rms(quiet) / rms(base)).toBeCloseTo(0.25, 3);
   });
   it('past the end of the track the soundtrack is silence, not garbage', () => {
-    const r = new FrameRenderer(demoProject().layers, { sampleRate: SR, fps: 30, follow: { left: new Float32Array(800).fill(0.5), right: new Float32Array(800).fill(0.5), startSample: 0, levelsAt: () => [0, 0, 0, 0] } });
+    const r = new FrameRenderer(demoProject().layers, { sampleRate: SR, fps: 30, follow: { left: new Float32Array(800).fill(0.5), right: new Float32Array(800).fill(0.5), startSample: 0 } });
     const f = r.renderFrame(0);
     expect(f.left[799]).toBeCloseTo(0.5, 6);
-    expect(f.left[800]).toBe(0);
+    expect(f.left[800]).toBeCloseTo(0, 9);
   });
 });

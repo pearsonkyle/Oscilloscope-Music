@@ -8,7 +8,7 @@ const round = (c: LayerCharacter): LayerCharacter => Object.fromEntries(Object.e
 export const visualMatch = defineTool({
   name: 'visual_match',
   description:
-    'Suggest how a layer should look from how it sounds. Measures the layer (register, punch, density, sustain, noise, pitch motion; from its band of the imported track when one is loaded, else from its own pattern) and ranks the hand-made look table (pulse_ring, heavy_cube, rolling_torus, acid_figure, melody_lissajous, star_hit, spiral_bloom, icosphere_pad, hat_fuzz). apply=true draws the layer with the best look, or lookId if given; it changes shape, pulse, warp, spin and trail only, keeping position, size, color and sound. Check the result with scope_still.',
+    'Suggest how a layer should look from how it sounds. Measures the layer (register, punch, density, sustain, noise, pitch motion; from its band of the imported track when one is loaded, else from its own pattern) and ranks the hand-made look table (pulse_ring, heavy_cube, rolling_torus, acid_figure, melody_lissajous, star_hit, spiral_bloom, icosphere_pad, hat_fuzz). apply=true draws the layer with the best look, or lookId if given; it changes shape, spin and trail only (a new shape is also a new timbre, since the trace is the sound), keeping position, size, color, notes and synth settings. Check the result with scope_still.',
   input: z
     .object({
       layerId: z.string().min(1).max(64),

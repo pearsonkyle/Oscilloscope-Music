@@ -36,7 +36,7 @@ describe('story schema', () => {
   it('projects carry an empty story by default and old files migrate', () => {
     const p = demoProject();
     expect(p.story.sections).toEqual([]);
-    expect(SCHEMA_VERSION).toBe('0.6.0');
+    expect(SCHEMA_VERSION).toBe('0.7.0');
     const { story: _drop, ...old } = p;
     const parsed = ProjectSchema.parse({ ...old, schemaVersion: '0.5.0' });
     expect(parsed.story).toEqual(emptyStory());
@@ -169,6 +169,20 @@ describe('storyLayersAt', () => {
     expect(v(8.1).visible).toBe(true);
     expect(v(8.1).intensity).toBeLessThan(0.3);
     expect(v(8 + TRANSITION_BARS).intensity).toBeCloseTo(1, 6);
+  });
+  it('morph grows a layer in from nothing, so its sound fades in with its picture (size = volume)', () => {
+    const q = withStory([
+      { ...newSection('a', 'intro', 8), transition: 'cut', energy: 0.5, layers: { layer_vocals: { visible: false } } },
+      { ...newSection('b', 'build', 8), transition: 'morph', energy: 0.5 },
+      { ...newSection('c', 'drop', 8), transition: 'morph', energy: 0.5, layers: { layer_vocals: { visible: false } } },
+    ]);
+    const v = (bar: number) => storyLayersAt(q, bar * BAR).layers.find((l) => l.id === 'layer_vocals')!;
+    const full = v(12).picture.scale;
+    expect(v(8.1).picture.scale).toBeLessThan(0.2 * full);
+    expect(v(8.5).picture.scale).toBeCloseTo(0.5 * full, 1);
+    // And it shrinks away when it leaves.
+    expect(v(16.9).visible).toBe(true);
+    expect(v(16.9).picture.scale).toBeLessThan(0.2 * full);
   });
   it('flash is a single brief swell per section start (never more than 3 per second)', () => {
     const q = withStory([

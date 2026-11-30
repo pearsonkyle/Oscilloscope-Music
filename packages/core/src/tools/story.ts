@@ -78,7 +78,7 @@ const SectionPatch = z
 export const storyUpdateSection = defineTool({
   name: 'story_update_section',
   description:
-    'Edit one section card: label, role, bars, energy (0..1, planned visual intensity; 0.5 = as set), transition (cut | morph = blend over one bar | flash = one flash-safe swell), palette (full | mono = phosphor green | rotate = colors pass along one layer), note (the scene / story beat), layers {layerId: {visible, intensity, picture {x, y, scale, pulse, warp, spin}}} (merged into the card; per layer, fields you leave out keep their value).',
+    'Edit one section card: label, role, bars, energy (0..1, planned visual intensity; 0.5 = as set), transition (cut | morph = blend over one bar | flash = one flash-safe swell), palette (full | mono = phosphor green | rotate = colors pass along one layer), note (the scene / story beat), layers {layerId: {visible, intensity, picture {x, y, scale, spin}}} (merged into the card; per layer, fields you leave out keep their value).',
   input: z.object({ sectionId: z.string().min(1).max(64), patch: SectionPatch }).strict(),
   mutating: true,
   example: { sectionId: 'sec_3', patch: { energy: 0.9, note: 'The city wakes', layers: { layer_bass: { visible: true, picture: { scale: 0.8 } } } } },

@@ -1,7 +1,13 @@
 import { noteName, parsePattern, type Layer, type Picture, type Synth } from '@phosphor/core';
 import { callTool } from '../state/store';
 
-type Knob = { key: keyof Synth; label: string; min: number; max: number; step: number };
+type Knob = {
+  key: keyof Synth;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+};
 
 const KNOBS: Knob[] = [
   { key: 'cutoff', label: 'cutoff', min: 0, max: 1, step: 0.01 },
@@ -13,27 +19,34 @@ const KNOBS: Knob[] = [
   { key: 'drive', label: 'drive', min: 0, max: 1, step: 0.01 },
   { key: 'noise', label: 'noise', min: 0, max: 1, step: 0.01 },
   { key: 'pitchDrop', label: 'pitch drop', min: 0, max: 48, step: 1 },
-  { key: 'level', label: 'level', min: 0, max: 1.5, step: 0.01 },
   { key: 'duck', label: 'pump', min: 0, max: 1, step: 0.01 },
   { key: 'delay', label: 'delay', min: 0, max: 1, step: 0.01 },
   { key: 'detune', label: 'width', min: 0, max: 1, step: 0.01 },
   { key: 'sub', label: 'sub', min: 0, max: 1, step: 0.01 },
 ];
 
-type PicKnob = { key: keyof Picture; label: string; min: number; max: number; step: number };
+type PicKnob = {
+  key: keyof Picture;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+};
 const PICTURE: PicKnob[] = [
+  { key: 'scale', label: 'size = volume', min: 0.05, max: 1, step: 0.01 },
+  { key: 'spin', label: 'spin /bar', min: -2, max: 2, step: 0.125 },
   { key: 'x', label: 'position x', min: -1, max: 1, step: 0.01 },
   { key: 'y', label: 'position y', min: -1, max: 1, step: 0.01 },
-  { key: 'scale', label: 'size', min: 0.05, max: 1, step: 0.01 },
-  { key: 'pulse', label: 'pulse', min: 0, max: 1, step: 0.01 },
-  { key: 'warp', label: 'warp', min: 0, max: 1, step: 0.01 },
-  { key: 'spin', label: 'spin /bar', min: -2, max: 2, step: 0.125 },
 ];
 const setPicture = (layer: Layer, key: keyof Picture, value: number) => callTool('layer_update', { layerId: layer.id, patch: { picture: { [key]: value } } }, 'ui');
 
 const setSynth = (layer: Layer, key: keyof Synth, value: number) => callTool('layer_update', { layerId: layer.id, patch: { synth: { [key]: value } } }, 'ui');
 
-/** Sound controls for the selected layer: synth knobs and a tap-to-toggle step pattern. */
+/**
+ * Controls for the selected layer. The trace is the layer's own sound (X = left, Y = right), so
+ * every knob here changes what you hear and what you see together; position is the one
+ * exception (a DC offset: seen, not heard).
+ */
 export function SynthPanel({ layer }: { layer: Layer }) {
   const seq = layer.seq;
   const fallbackNote = seq?.steps.find((s) => s.n !== null)?.n ?? Math.round(69 + 12 * Math.log2(layer.freqHz / 440));
@@ -44,14 +57,17 @@ export function SynthPanel({ layer }: { layer: Layer }) {
   };
   return (
     <div className="synth-panel">
-      <h3>Picture</h3>
+      <p className="dim small" data-testid="sync-note">
+        The trace is this layer's sound: left channel = X, right channel = Y. Every knob changes both.
+      </p>
+      <h3>Size and motion</h3>
       {PICTURE.map((k) => (
         <label key={k.key} className="field">
           <span>{k.label}</span>
           <input type="range" min={k.min} max={k.max} step={k.step} value={layer.picture[k.key]} onChange={(e) => setPicture(layer, k.key, Number(e.target.value))} aria-label={k.label} />
         </label>
       ))}
-      <p className="dim small">Warp 0 draws the clean shape; raise it to let the filter and drive bend the picture.</p>
+      <p className="dim small">Size is loudness. Spin turns the shape, which changes its waveform. Position moves it without changing the sound.</p>
       <h3>Pattern</h3>
       {seq ? (
         <div className="steps" role="group" aria-label="Step pattern" data-testid="steps">
@@ -70,12 +86,29 @@ export function SynthPanel({ layer }: { layer: Layer }) {
       ) : (
         <p className="dim small">
           Drone (no pattern).{' '}
-          <button onClick={() => callTool('layer_update', { layerId: layer.id, patch: { seq: { gate: 0.5, steps: parsePattern(`${noteName(fallbackNote)} . . . `.repeat(4)) }, synth: { sustain: 0, decay: 0.25 } } }, 'ui')}>
+          <button
+            onClick={() =>
+              callTool(
+                'layer_update',
+                {
+                  layerId: layer.id,
+                  patch: {
+                    seq: {
+                      gate: 0.5,
+                      steps: parsePattern(`${noteName(fallbackNote)} . . . `.repeat(4)),
+                    },
+                    synth: { sustain: 0, decay: 0.25 },
+                  },
+                },
+                'ui',
+              )
+            }
+          >
             Add a pattern
           </button>
         </p>
       )}
-      <h3>Sound</h3>
+      <h3>Sound and shape</h3>
       {KNOBS.map((k) => (
         <label key={k.key} className="field">
           <span>{k.label}</span>

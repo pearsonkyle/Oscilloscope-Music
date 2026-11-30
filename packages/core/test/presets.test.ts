@@ -189,8 +189,13 @@ describe('scene composition (schema 0.4.0)', () => {
     const { DEFAULT_PICTURE } = await import('../src/index.js');
     const { picture: _p, ...old } = demoProject().layers[0]!;
     expect(LayerSchema.parse(old).picture).toEqual(DEFAULT_PICTURE);
-    expect(DEFAULT_PICTURE).toMatchObject({ x: 0, y: 0, scale: 1, warp: 1 });
-    expect(SCHEMA_VERSION).toBe('0.6.0');
+    expect(DEFAULT_PICTURE).toEqual({ x: 0, y: 0, scale: 1, spin: 0.125 });
+    expect(SCHEMA_VERSION).toBe('0.7.0');
+  });
+  it('0.6.0 layers with pulse and warp still load (the fields are dropped: the trace is the sound now)', () => {
+    const l = demoProject().layers[0]!;
+    const old = { ...l, picture: { x: 0.2, y: -0.1, scale: 0.5, pulse: 0.7, warp: 0.3, spin: 0.25 } };
+    expect(LayerSchema.parse(old).picture).toEqual({ x: 0.2, y: -0.1, scale: 0.5, spin: 0.25 });
   });
   it('every preset is a composed scene: shapes fit the screen, stay mostly clean, and accents do not pile on the subject', () => {
     for (const p of PRESETS) {
@@ -199,7 +204,6 @@ describe('scene composition (schema 0.4.0)', () => {
         const pic = l.picture;
         expect(Math.abs(pic.x) + pic.scale, `${p.id}/${l.name} fits horizontally`).toBeLessThanOrEqual(1.0001);
         expect(Math.abs(pic.y) + pic.scale, `${p.id}/${l.name} fits vertically`).toBeLessThanOrEqual(1.0001);
-        if (l.shape.kind === 'mesh') expect(pic.warp, `${p.id}/${l.name} mesh stays readable`).toBeLessThanOrEqual(0.25);
         expect(l.persistence).toBeLessThanOrEqual(0.3);
       }
       // One frame ring at most, and no two non-frame layers share a centre.
@@ -251,6 +255,20 @@ describe('track import support', () => {
     expect(bandForLayer('layer_other', 0)).toBe(3);
     expect(bandForLayer('layer_7', 2)).toBe(2);
     expect(bandForLayer('layer_9', 5)).toBe(1);
+  });
+  it('every band of an imported track is drawn by exactly one layer (nothing heard goes undrawn)', async () => {
+    const { trackBandOwners } = await import('../src/index.js');
+    const L = (id: string) => ({ id });
+    // One layer per role: each takes its own band.
+    expect(Array.from(trackBandOwners([L('layer_drums'), L('layer_bass'), L('layer_vocals'), L('layer_other')]))).toEqual([0, 1, 2, 3]);
+    // Order does not matter.
+    expect(Array.from(trackBandOwners([L('layer_other'), L('layer_drums'), L('layer_vocals'), L('layer_bass')]))).toEqual([1, 3, 2, 0]);
+    // Missing roles: the nearest layer below (else above) takes the band.
+    expect(Array.from(trackBandOwners([L('layer_drums'), L('layer_vocals')]))).toEqual([0, 0, 1, 1]);
+    expect(Array.from(trackBandOwners([L('layer_other')]))).toEqual([0, 0, 0, 0]);
+    // Two layers on one band: the first keeps it.
+    expect(Array.from(trackBandOwners([L('layer_bass'), L('layer_bass_2')]))).toEqual([0, 0, 0, 0]);
+    expect(Array.from(trackBandOwners([]))).toEqual([-1, -1, -1, -1]);
   });
 });
 

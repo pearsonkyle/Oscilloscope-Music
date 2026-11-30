@@ -2,6 +2,18 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). The app, project `schemaVersion`, MCP tool schemas and the bridge protocol each carry their own version.
 
+## 0.10.0 — 2026-11-30
+
+### Changed
+- **The trace is the sound** (ADR 0016). Each layer draws exactly its own left/right output (X = left, Y = right), so every sound knob (cutoff, resonance, env mod, decay, accent, slide, drive, noise, pitch drop, pump, delay, width, sub) changes what you hear and what you see together.
+- **Size is volume.** One "size = volume" slider replaces size and level. Position moves a layer without changing its sound (a DC offset).
+- Removed `pulse` and `warp` (picture-only controls). A silent layer is not drawn. Project schema 0.7.0 and tool schema 0.9.0; old files load with those fields dropped.
+- The filter is key-tracked: cutoff counts harmonics of the note, so it shapes high and low notes alike.
+- Color, intensity, persistence and glow are grouped under **Screen** (the phosphor, not the waveform). The pitch box shows only for drones.
+- **Imported tracks are drawn as their real waveform.** The track is split into kick, bass, mid and high bands that add back to the track exactly; each layer plots its band as L/R and its size is that band's volume. Video export does the same.
+- Story morphs grow a layer in (and shrink it out), so its sound fades with its picture.
+- Presets retuned for the new rule (levels folded into sizes, gentler kick drive).
+
 ## 0.9.0 — 2026-11-30
 
 ### Added

@@ -4,6 +4,7 @@ import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, NEUTRAL_SYNTH, type S
 import { mixSample } from '../mix.js';
 import { createScopeMux, FLAG_IDLE, muxScope } from '../scope-mux.js';
 import { ringFromBuffer, ringWrite, type Ring } from '../ring.js';
+import { createTrackBands, renderTrackBands, type TrackBands } from '../bands.js';
 
 // Minimal AudioWorkletGlobalScope typings (not in TS DOM lib).
 declare const sampleRate: number;
@@ -30,7 +31,12 @@ export type OsciMessage =
   | { type: 'stream'; layers: number }
   | { type: 'output'; mode: OutputMode; solo: number }
   /** restart = back to the start of the song, or to atSec when given (Story Mode seeks). */
-  | { type: 'transport'; bpm: number; restart: boolean; atSec?: number };
+  | { type: 'transport'; bpm: number; restart: boolean; atSec?: number }
+  /**
+   * Imported track mode: the node's input (the track) is split into bands; each layer's trace is
+   * its band(s) and the output is their sum (ADR 0016). Sent with every layer update.
+   */
+  | { type: 'track'; on: boolean; owners: number[]; gains: number[]; x: number[]; y: number[] };
 
 const MAX_LAYERS = 8;
 const BLOCK = 128;
@@ -61,6 +67,10 @@ class OsciSynth extends AudioWorkletProcessor {
   private solo = 0;
   private stream: Float32Array[] | null = null;
   private streamPos = 0;
+  private track = false;
+  private readonly bands: TrackBands = createTrackBands(sampleRate, MAX_LAYERS);
+  private readonly bandParams = { owners: new Int8Array(4).fill(-1), gains: new Float32Array(MAX_LAYERS), x: new Float32Array(MAX_LAYERS), y: new Float32Array(MAX_LAYERS) };
+  private readonly silence = new Float32Array(BLOCK);
 
   constructor() {
     super();
@@ -87,6 +97,22 @@ class OsciSynth extends AudioWorkletProcessor {
         this.mode = m.mode;
         this.solo = Math.min(MAX_LAYERS - 1, Math.max(0, m.solo | 0));
         break;
+      case 'track': {
+        const bp = this.bandParams;
+        if (m.on && !this.track) this.bands.s.fill(0);
+        this.track = m.on === true;
+        for (let b = 0; b < 4; b++) {
+          const o = m.owners[b];
+          bp.owners[b] = Number.isInteger(o) && o! >= 0 && o! < MAX_LAYERS ? o! : -1;
+        }
+        for (let k = 0; k < MAX_LAYERS; k++) {
+          const g = m.gains[k];
+          bp.gains[k] = typeof g === 'number' && Number.isFinite(g) ? Math.min(2, Math.max(0, g)) : 0;
+          bp.x[k] = Math.min(1, Math.max(-1, Number(m.x[k]) || 0));
+          bp.y[k] = Math.min(1, Math.max(-1, Number(m.y[k]) || 0));
+        }
+        break;
+      }
       case 'transport':
         this.transport.bpm = Math.min(400, Math.max(20, m.bpm));
         if (m.restart) this.transport.sample = Math.max(0, Math.round((m.atSec ?? 0) * sampleRate));
@@ -94,10 +120,11 @@ class OsciSynth extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const out = outputs[0];
     if (!out || out.length < 2) return true;
     const frames = Math.min(out[0]!.length, BLOCK);
+    if (this.track) return this.processTrack(inputs[0], out, frames);
     const scope = this.mode === 'scope';
     this.mixL.fill(0);
     this.mixR.fill(0);
@@ -140,6 +167,27 @@ class OsciSynth extends AudioWorkletProcessor {
         out[0]![i] = mixSample(this.mixL[i]!, gain);
         out[1]![i] = mixSample(this.mixR[i]!, gain);
       }
+    }
+    this.transport.sample += frames;
+    return true;
+  }
+
+  /** Imported track: split the input into bands, draw each layer's band, play their sum. */
+  private processTrack(input: Float32Array[] | undefined, out: Float32Array[], frames: number): boolean {
+    const inL = input?.[0] ?? this.silence;
+    const inR = input?.[1] ?? inL;
+    renderTrackBands(this.bands, this.bandParams, inL, inR, 0, frames, { l: this.mixL, r: this.mixR, layers: this.bufs }, 0);
+    for (let layer = 0; layer < MAX_LAYERS; layer++) {
+      const b = this.bufs[layer]!;
+      b.vz.fill(0);
+      const ring = this.rings[layer];
+      if (!ring) continue;
+      for (let i = 0; i < frames; i++) ringWrite(ring, b.vx[i]!, b.vy[i]!, 0);
+    }
+    if (this.stream) this.writeStream(frames, false);
+    for (let i = 0; i < frames; i++) {
+      out[0]![i] = this.mixL[i]!;
+      out[1]![i] = this.mixR[i]!;
     }
     this.transport.sample += frames;
     return true;

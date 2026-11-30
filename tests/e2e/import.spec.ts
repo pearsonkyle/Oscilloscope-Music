@@ -87,6 +87,36 @@ test.describe('track import', () => {
     expect(errors).toEqual([]);
   });
 
+  test('each layer draws its band of the track, and its size is that band\'s volume in what Play outputs', async ({ page }) => {
+    await page.goto('./?debug#/import');
+    await expect.poll(async () => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 20_000 }).toBe(true);
+    await page.getByTestId('rights').check();
+    await page.getByTestId('track-file').setInputFiles({ name: 'Kick Test.wav', mimeType: 'audio/wav', buffer: clickTrackWav(126, 10) });
+    await expect(page.getByTestId('track-card')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Open in Layers' }).click();
+    await page.getByTestId('layer-layer_drums').click();
+    await expect(page.getByTestId('track-layer-panel')).toContainText('kick');
+    await expect(page.getByLabel('size = band volume')).toHaveValue('1');
+    await page.getByTestId('audio-toggle').click();
+    await expect(page.getByTestId('fps-overlay')).toContainText('audio: track', { timeout: 10_000 });
+    const level = async () =>
+      page.evaluate(async () => {
+        const scope = (globalThis as unknown as { __phosphorScope: { player: { outputRms(): number } } }).__phosphorScope;
+        let s = 0;
+        for (let i = 0; i < 30; i++) {
+          s += scope.player.outputRms();
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        return s / 30;
+      });
+    await page.waitForTimeout(300);
+    const full = await level();
+    expect(full).toBeGreaterThan(0.005);
+    await page.getByLabel('size = band volume').fill('0.1');
+    await page.waitForTimeout(300);
+    expect(await level()).toBeLessThan(full * 0.6);
+  });
+
   test('video export uses the imported track as its soundtrack', async ({ page }) => {
     test.slow();
     await importClick(page);
