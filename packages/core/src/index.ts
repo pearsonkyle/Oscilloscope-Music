@@ -5,3 +5,5 @@ export * from './project/schema.js';
 export * from './commands/bus.js';
 export * from './tools/index.js';
 export * from './bridge/protocol.js';
+export * from './video/index.js';
+export * from './music/index.js';

@@ -88,3 +88,13 @@ GitHub Actions can't run on this account right now (the billing block). The same
 - Phone layout under 900 px, tested at 390×844 with touch in `tests/e2e/mobile.spec.ts`.
 - Still to check on real hardware: a mid-range Android phone and an iPhone (Safari WebGPU or
   WebGL2), starting tier and where the governor settles, and audio start on iOS (needs a tap).
+
+## Update 2026-11-30 (v0.3.0): video export and floating assistant
+- Export page: pick a format, toggle overlays, watch the live preview, press Export. The file
+  downloads when done. ADR 0011 has the design.
+- Measured here (software GPU, Chrome on Linux): 5 s of 1080×1920 at 30 fps took 38 s to export;
+  audio came out as Opus in MP4 because this Chrome has no AAC encoder.
+- Assistant: "Ask" button bottom-right; floating window (drag title bar, resize top-left grip,
+  Esc to minimize); bottom sheet on phones.
+- To check on real hardware: export speed with a real GPU, AAC on Windows/macOS/Safari, and that
+  Instagram/TikTok accept the MP4 as uploaded.

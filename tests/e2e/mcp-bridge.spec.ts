@@ -18,6 +18,7 @@ test('MCP client (as Claude Code would) pairs with the open tab and changes a la
   );
   try {
     await open(page, 'layers');
+    await page.getByTestId('assistant-toggle').click();
     await page.getByTestId('bridge-connect').click();
     const token = (await page.getByTestId('bridge-token').textContent())!.trim();
     expect(token).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);

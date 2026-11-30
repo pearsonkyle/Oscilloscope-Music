@@ -1,0 +1,280 @@
+import { freqToNote, midiToFreq, type Layer, type Rect } from '@phosphor/core';
+import { glyphFor } from '../components/glyphs';
+
+/** Canvas 2D drawing for video overlays. Each function draws one element inside its rect. */
+type Ctx = CanvasRenderingContext2D;
+
+const BG = '#05070a';
+const PHOSPHOR = '#39ff88';
+const TEXT = '#e6f2ec';
+const DIM = '#7d8f88';
+const LINE = '#1e2a33';
+const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+
+export interface FrameInfo {
+  /** Seconds since the start of the video. */
+  readonly t: number;
+  readonly duration: number;
+  readonly bpm: number;
+  readonly key: string | null;
+}
+
+const panel = (ctx: Ctx, r: Rect, radius: number) => {
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, radius);
+  ctx.fillStyle = 'rgba(11, 16, 22, 0.72)';
+  ctx.fill();
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = Math.max(1, r.h * 0.01);
+  ctx.stroke();
+};
+
+const fit = (ctx: Ctx, text: string, maxW: number): string => {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+  return `${s}…`;
+};
+
+/** Background: near-black with a soft phosphor vignette. */
+export function drawBackground(ctx: Ctx, w: number, h: number): void {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, w, h);
+  const g = ctx.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.max(w, h) * 0.7);
+  g.addColorStop(0, 'rgba(57, 255, 136, 0.06)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Scope bezel and graticule, drawn under the beam image. */
+export function drawGraticule(ctx: Ctx, r: Rect): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, r.w * 0.03);
+  ctx.fillStyle = '#020304';
+  ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(57, 255, 136, 0.07)';
+  ctx.lineWidth = Math.max(1, r.w / 900);
+  for (let i = 1; i < 8; i++) {
+    const x = r.x + (r.w * i) / 8;
+    const y = r.y + (r.h * i) / 8;
+    ctx.beginPath();
+    ctx.moveTo(x, r.y);
+    ctx.lineTo(x, r.y + r.h);
+    ctx.moveTo(r.x, y);
+    ctx.lineTo(r.x + r.w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawScopeFrame(ctx: Ctx, r: Rect): void {
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, r.w * 0.03);
+  ctx.strokeStyle = 'rgba(57, 255, 136, 0.22)';
+  ctx.lineWidth = Math.max(1, r.w / 500);
+  ctx.stroke();
+}
+
+/** Title card: track title and artist, with tempo and key chips. Fades in once, no flashing. */
+export function drawTitle(ctx: Ctx, r: Rect, title: string, artist: string, info: FrameInfo): void {
+  const alpha = Math.min(1, info.t / 0.8);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const big = r.h * 0.5;
+  const small = r.h * 0.26;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = TEXT;
+  ctx.font = `700 ${big}px ${SANS}`;
+  const chips = [`${Math.round(info.bpm)} BPM`, ...(info.key ? [info.key] : [])];
+  ctx.font = `600 ${small}px ${MONO}`;
+  const chipW = chips.reduce((s, c) => s + ctx.measureText(c).width + small * 1.6, 0);
+  ctx.font = `700 ${big}px ${SANS}`;
+  ctx.shadowColor = 'rgba(57, 255, 136, 0.45)';
+  ctx.shadowBlur = big * 0.35;
+  ctx.fillText(fit(ctx, title || 'Untitled', r.w - chipW - small), r.x, r.y + big * 1.0);
+  ctx.shadowBlur = 0;
+  if (artist) {
+    ctx.fillStyle = DIM;
+    ctx.font = `500 ${small * 1.15}px ${SANS}`;
+    ctx.fillText(fit(ctx, artist, r.w - chipW - small), r.x, r.y + big * 1.0 + small * 1.55);
+  }
+  ctx.font = `600 ${small}px ${MONO}`;
+  let x = r.x + r.w;
+  for (const c of chips.reverse()) {
+    const w = ctx.measureText(c).width + small * 1.2;
+    x -= w;
+    ctx.beginPath();
+    ctx.roundRect(x, r.y + big * 0.25, w, small * 1.6, small * 0.8);
+    ctx.strokeStyle = PHOSPHOR;
+    ctx.lineWidth = Math.max(1, small * 0.08);
+    ctx.stroke();
+    ctx.fillStyle = PHOSPHOR;
+    ctx.fillText(c, x + small * 0.6, r.y + big * 0.25 + small * 1.15);
+    x -= small * 0.4;
+  }
+  ctx.restore();
+}
+
+/** Legend: glyph + name + note for each visible layer (never colour alone). */
+export function drawLegend(ctx: Ctx, r: Rect, layers: readonly Layer[]): void {
+  const shown = layers.filter((l) => l.visible);
+  if (!shown.length) return;
+  const cell = r.w / shown.length;
+  const size = Math.min(r.h * 0.5, cell / 6.5);
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  shown.forEach((l, i) => {
+    const x = r.x + cell * i;
+    const cy = r.y + r.h / 2;
+    ctx.font = `700 ${size}px ${SANS}`;
+    ctx.fillStyle = l.color;
+    ctx.fillText(glyphFor(l.id), x, cy);
+    const gw = ctx.measureText(glyphFor(l.id)).width + size * 0.35;
+    const note = freqToNote(l.freqHz).name;
+    ctx.font = `500 ${size * 0.7}px ${MONO}`;
+    const noteW = ctx.measureText(note).width + size * 0.6;
+    ctx.font = `600 ${size * 0.8}px ${SANS}`;
+    ctx.fillStyle = TEXT;
+    const name = fit(ctx, l.name, cell - gw - noteW);
+    ctx.fillText(name, x + gw, cy);
+    const nw = ctx.measureText(name).width + size * 0.35;
+    ctx.font = `500 ${size * 0.7}px ${MONO}`;
+    ctx.fillStyle = DIM;
+    ctx.fillText(note, x + gw + nw, cy);
+  });
+  ctx.restore();
+}
+
+const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
+
+/**
+ * Note roll: a scrolling piano roll. Rows are semitones around the layers' notes, the
+ * playhead sits at 75% width, and the grid scrolls one beat line per beat (bars brighter).
+ */
+export function drawNoteRoll(ctx: Ctx, r: Rect, layers: readonly Layer[], info: FrameInfo, level: readonly number[]): void {
+  panel(ctx, r, r.h * 0.08);
+  const shown = layers.map((l, i) => ({ l, i })).filter(({ l }) => l.visible);
+  const notes = shown.map(({ l }) => freqToNote(l.freqHz).midi);
+  const lo = Math.min(...notes, 60) - 3;
+  const hi = Math.max(...notes, lo + 12) + 3;
+  const rows = hi - lo + 1;
+  const pad = r.h * 0.08;
+  const inner = { x: r.x + pad * 3.2, y: r.y + pad, w: r.w - pad * 4.2, h: r.h - pad * 2 };
+  const rowH = inner.h / rows;
+  const rowY = (midi: number) => inner.y + (hi - midi) * rowH;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  // Key rows (black keys darker) and octave labels.
+  for (let m = lo; m <= hi; m++) {
+    ctx.fillStyle = BLACK_KEYS.has(((m % 12) + 12) % 12) ? 'rgba(0, 0, 0, 0.35)' : 'rgba(255, 255, 255, 0.015)';
+    ctx.fillRect(inner.x, rowY(m), inner.w, rowH);
+    if (m % 12 === 0) {
+      ctx.fillStyle = DIM;
+      ctx.font = `500 ${Math.min(r.h * 0.09, Math.max(rowH * 0.9, r.h * 0.06))}px ${MONO}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(freqToNote(midiToFreq(m)).name, r.x + pad * 0.6, rowY(m) + rowH / 2);
+    }
+  }
+  // Beat grid: 4 bars visible behind the playhead, 1 ahead.
+  const beat = 60 / info.bpm;
+  const span = beat * 4 * 5;
+  const head = inner.x + inner.w * 0.75;
+  const pxPerSec = inner.w / span;
+  const first = Math.floor((info.t - span * 0.75) / beat);
+  for (let b = first; b * beat <= info.t + span * 0.25; b++) {
+    const x = head + (b * beat - info.t) * pxPerSec;
+    if (x < inner.x || x > inner.x + inner.w) continue;
+    ctx.strokeStyle = b % 4 === 0 ? 'rgba(57, 255, 136, 0.22)' : 'rgba(57, 255, 136, 0.07)';
+    ctx.lineWidth = Math.max(1, r.h * (b % 4 === 0 ? 0.012 : 0.006));
+    ctx.beginPath();
+    ctx.moveTo(x, inner.y);
+    ctx.lineTo(x, inner.y + inner.h);
+    ctx.stroke();
+  }
+  // Notes: one bar per layer from the start of the video to the playhead (sustained),
+  // with the glyph riding the playhead. Brightness follows the layer's level, smoothly.
+  // Layers on the same note share the row in thinner stacked bars, so none is hidden.
+  const sameNote = (k: number) => notes.filter((n) => n === notes[k]).length;
+  const slot = (k: number) => notes.slice(0, k).filter((n) => n === notes[k]).length;
+  for (const [k, { l, i }] of shown.entries()) {
+    const share = sameNote(k);
+    const barH = (rowH * 0.8) / share;
+    const y = rowY(notes[k]!) + rowH * 0.1 + slot(k) * barH;
+    const x0 = Math.max(inner.x, head - info.t * pxPerSec);
+    const a = 0.45 + 0.55 * (level[i] ?? 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = l.color;
+    ctx.shadowColor = l.color;
+    ctx.shadowBlur = rowH * 0.8;
+    ctx.beginPath();
+    ctx.roundRect(x0, y, head - x0, barH * 0.85, barH * 0.4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.font = `700 ${Math.max(barH * 1.3, r.h * 0.05)}px ${SANS}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(glyphFor(l.id), head + rowH * 0.4 + slot(k) * r.h * 0.05, y + barH * 0.42);
+  }
+  // Playhead.
+  ctx.strokeStyle = 'rgba(230, 242, 236, 0.7)';
+  ctx.lineWidth = Math.max(1, r.h * 0.012);
+  ctx.beginPath();
+  ctx.moveTo(head, inner.y);
+  ctx.lineTo(head, inner.y + inner.h);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Spectrum: log-frequency bars with falling peak caps. */
+export function drawSpectrum(ctx: Ctx, r: Rect, bands: readonly number[], peaks: readonly number[]): void {
+  const n = bands.length;
+  if (!n) return;
+  const gap = (r.w / n) * 0.25;
+  const bw = r.w / n - gap;
+  const grad = ctx.createLinearGradient(0, r.y + r.h, 0, r.y);
+  grad.addColorStop(0, 'rgba(57, 255, 136, 0.25)');
+  grad.addColorStop(1, PHOSPHOR);
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const x = r.x + i * (bw + gap) + gap / 2;
+    const h = Math.max(r.h * 0.02, bands[i]! * r.h);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, r.y + r.h - h, bw, h, Math.min(bw / 3, 6));
+    ctx.fill();
+    const p = r.y + r.h - Math.max(r.h * 0.02, (peaks[i] ?? 0) * r.h);
+    ctx.fillStyle = TEXT;
+    ctx.fillRect(x, p - r.h * 0.03, bw, Math.max(1, r.h * 0.025));
+  }
+  ctx.restore();
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Progress: elapsed / total with bar ticks. */
+export function drawProgress(ctx: Ctx, r: Rect, info: FrameInfo): void {
+  const label = r.h * 0.9;
+  ctx.save();
+  ctx.font = `500 ${label}px ${MONO}`;
+  ctx.textBaseline = 'middle';
+  const tw = ctx.measureText('00:00').width + label;
+  const track = { x: r.x + tw, y: r.y + r.h * 0.4, w: r.w - tw * 2, h: r.h * 0.2 };
+  ctx.fillStyle = DIM;
+  ctx.fillText(clock(info.t), r.x, r.y + r.h / 2);
+  ctx.textAlign = 'right';
+  ctx.fillText(clock(info.duration), r.x + r.w, r.y + r.h / 2);
+  ctx.fillStyle = LINE;
+  ctx.fillRect(track.x, track.y, track.w, track.h);
+  const bar = (60 / info.bpm) * 4;
+  ctx.fillStyle = 'rgba(125, 143, 136, 0.6)';
+  for (let b = bar; b < info.duration; b += bar) ctx.fillRect(track.x + (b / info.duration) * track.w, track.y - track.h, Math.max(1, track.h * 0.25), track.h * 3);
+  ctx.fillStyle = PHOSPHOR;
+  ctx.fillRect(track.x, track.y, track.w * Math.min(1, info.t / info.duration), track.h);
+  ctx.restore();
+}

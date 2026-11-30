@@ -1,6 +1,6 @@
 {
   "name": "phosphor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -25,18 +25,19 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@phosphor/audio": "workspace:*",
+    "@phosphor/core": "workspace:*",
     "@playwright/test": "1.65.1",
     "@types/node": "22.20.7",
     "dependency-cruiser": "18.9.0",
     "eslint": "10.16.0",
     "eslint-plugin-import-x": "4.18.1",
     "globals": "17.14.0",
+    "mediabunny": "1.66.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@phosphor/core": "workspace:*",
-    "@phosphor/audio": "workspace:*"
+    "vitest": "5.1.2"
   }
 }

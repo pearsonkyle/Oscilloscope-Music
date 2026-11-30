@@ -79,6 +79,7 @@ export class ScopeEngine {
   private pixelRatio = 1;
   private pixelRatioCap = 2;
   private bloomOn = true;
+  private beamScale = 1;
   private readonly composite: Node<'vec4'>;
   private readonly withBloom: Node<'vec4'>;
   private width = 1;
@@ -189,6 +190,14 @@ export class ScopeEngine {
     if (changedSize) this.resize(this.cssWidth, this.cssHeight, this.pixelRatio);
   }
 
+  /**
+   * Widen the beam relative to the default (~0.6 buffer px). Large offline renders use this so
+   * lines keep the same visual weight as the live view instead of thinning with resolution.
+   */
+  setBeamScale(scale: number): void {
+    this.beamScale = Math.min(8, Math.max(0.25, scale));
+  }
+
   get quality(): { pixelRatio: number; bufferScale: number; bloom: boolean } {
     return { pixelRatio: Math.min(this.pixelRatio, this.pixelRatioCap), bufferScale: this.scale, bloom: this.bloomOn };
   }
@@ -214,7 +223,7 @@ export class ScopeEngine {
   render(dtSec: number): number {
     const r = this.renderer;
     // ~0.6 buffer pixels: the narrowest beam the persistence buffer can hold without aliasing.
-    const sigma = 1.2 / Math.min(this.width, this.height);
+    const sigma = (1.2 * this.beamScale) / Math.min(this.width, this.height);
     let drawn = 0;
     for (const slot of this.layers) {
       const [prev, curr] = slot.targets;
