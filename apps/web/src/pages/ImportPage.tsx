@@ -28,6 +28,11 @@ export function ImportPage() {
       const track = await importTrack(file, source);
       // Tempo and title go through the command bus, so they are undoable like everything else.
       callTool('project_set_tempo', { bpm: track.analysis.bpm >= 20 ? track.analysis.bpm : bpm, name: track.name }, 'ui');
+      // Each layer now plays its band of the track and size is that band's volume: start every
+      // band as recorded (undoable, one step per layer).
+      for (const l of useStore.getState().project.layers) {
+        if (l.picture.scale !== 1) callTool('layer_update', { layerId: l.id, patch: { picture: { scale: 1 } } }, 'ui');
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -45,8 +50,8 @@ export function ImportPage() {
     <div className="center-page import-page">
       <h1>Import a track</h1>
       <p className="dim">
-        Bring your own copy of a song and the shapes will move to it: the kick drives the ring, the bass drives the centre shape, and mids and highs drive the accents. The audio stays in this
-        browser tab. It is never uploaded and never saved into the project.
+        Bring your own copy of a song and see its real waveform: it is split into four bands (kick, bass, mids, highs) and each layer plots its band with the left channel as X and the right as
+        Y, exactly what you hear. Each layer's size is its band's volume. The audio stays in this browser tab. It is never uploaded and never saved into the project.
       </p>
       <p className="import-row">
         <label>

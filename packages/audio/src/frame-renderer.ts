@@ -1,4 +1,5 @@
-import { barAngle, frameSampleRange, tableForShape, type Layer } from '@phosphor/core';
+import { barAngle, frameSampleRange, tableForShape, trackBandOwners, type Layer } from '@phosphor/core';
+import { createTrackBands, renderTrackBands, type TrackBandParams, type TrackBands } from './bands.js';
 import { createSeqVoice, renderSeqVoice, setSeqVoiceTable, type SeqVoice, type SeqVoiceOut } from './synth.js';
 import { mixSample } from './mix.js';
 import { createScopeMux, muxScope, type ScopeMux } from './scope-mux.js';
@@ -29,14 +30,28 @@ export interface FrameRendererOptions {
   readonly layersAt?: (seconds: number) => readonly Layer[];
 }
 
-/** An imported track: it is the soundtrack, and its band levels drive each layer's size. */
+/**
+ * An imported track. Each layer plots its band(s) of the track (X = left, Y = right) and its
+ * size is that band's volume, so the soundtrack is the sum of the traces (ADR 0016).
+ */
 export interface FollowTrack {
   readonly left: Float32Array;
   readonly right: Float32Array;
   /** Track sample that plays at video time 0. */
   readonly startSample: number;
-  /** Level (0..1) for each layer at a track time in seconds. */
-  readonly levelsAt: (seconds: number) => readonly number[];
+}
+
+/** Seconds of track run through the band filters before the start, so they begin settled. */
+const BAND_WARMUP_SEC = 0.25;
+
+/** Band gains and places for the layers as drawn now. */
+export function trackBandParams(layers: readonly Layer[]): TrackBandParams {
+  return {
+    owners: trackBandOwners(layers),
+    gains: Float32Array.from(layers, (l) => (l.visible ? l.picture.scale * l.synth.level : 0)),
+    x: Float32Array.from(layers, (l) => l.picture.x),
+    y: Float32Array.from(layers, (l) => l.picture.y),
+  };
 }
 
 export interface RenderedFrame {
@@ -72,6 +87,8 @@ export class FrameRenderer {
   private readonly retableEvery: number;
   private nextRetable = 0;
   private current: readonly Layer[];
+  private readonly bands: TrackBands | null = null;
+  private bandParams: TrackBandParams;
 
   constructor(
     private readonly layers: readonly Layer[],
@@ -89,6 +106,14 @@ export class FrameRenderer {
     this.right = new Float32Array(cap);
     this.gain = opts.gain ?? 0.5;
     this.retableEvery = Math.max(1, Math.round(opts.sampleRate / (opts.retableHz ?? 30)));
+    this.bandParams = trackBandParams(layers);
+    const follow = opts.follow;
+    if (follow) {
+      this.bands = createTrackBands(opts.sampleRate, layers.length);
+      const warm = Math.min(follow.startSample, Math.round(BAND_WARMUP_SEC * opts.sampleRate));
+      const scratch = { l: new Float32Array(warm), r: new Float32Array(warm), layers: layers.map(() => ({ vx: new Float32Array(warm), vy: new Float32Array(warm) })) };
+      renderTrackBands(this.bands, this.bandParams, follow.left, follow.right, follow.startSample - warm, warm, scratch, 0);
+    }
   }
 
   private retable(sampleIndex: number): void {
@@ -99,6 +124,7 @@ export class FrameRenderer {
       if (next.length !== this.layers.length) throw new RangeError(`layersAt returned ${next.length} layers, expected ${this.layers.length}`);
       this.current = next;
     }
+    if (this.bands) this.bandParams = trackBandParams(this.current);
     this.current.forEach((layer, i) => {
       const { table } = tableForShape(layer.shape, this.opts.sampleRate, layer.freqHz, bar * layer.picture.spin);
       setSeqVoiceTable(this.voices[i]!, table, sampleIndex === 0 ? 0 : 256);
@@ -114,7 +140,6 @@ export class FrameRenderer {
     let active = this.current.map((l) => l.visible);
     const bpm = this.opts.bpm ?? 128;
     const follow = this.opts.follow;
-    const levels = follow ? follow.levelsAt((follow.startSample + start) / this.opts.sampleRate) : null;
     // Retable on a fixed sample grid, splitting the frame at each retable point.
     let pos = 0;
     while (pos < n) {
@@ -125,10 +150,16 @@ export class FrameRenderer {
       }
       const chunk = Math.min(n - pos, this.nextRetable - (start + pos));
       const t = { bpm, sample: start + pos, playing: true };
-      this.current.forEach((layer, li) => {
-        const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture, followLevel: levels ? (levels[li] ?? 0) : undefined };
-        renderSeqVoice(this.voices[li]!, params, t, this.bufs[li]!, 0, chunk);
-      });
+      if (follow && this.bands) {
+        // The track's bands are the layers' signals; the voices are not played.
+        const out = { l: this.bufs[0]!.l, r: this.bufs[0]!.r, layers: this.bufs };
+        renderTrackBands(this.bands, this.bandParams, follow.left, follow.right, follow.startSample + start + pos, chunk, out, 0);
+      } else {
+        this.current.forEach((layer, li) => {
+          const params = { seq: layer.seq ?? null, synth: layer.synth, baseFreq: layer.freqHz, gain: layer.visible ? 1 : 0, picture: layer.picture };
+          renderSeqVoice(this.voices[li]!, params, t, this.bufs[li]!, 0, chunk);
+        });
+      }
       if (this.scope) muxScope(this.mux, this.bufs, active, chunk, this.left, this.right, this.owner, pos);
       this.layers.forEach((_, li) => {
         const b = this.bufs[li]!;
@@ -139,20 +170,24 @@ export class FrameRenderer {
           out[o] = mine ? b.vx[k]! : Number.NaN;
           out[o + 1] = mine ? b.vy[k]! : Number.NaN;
           out[o + 2] = b.vz[k]!;
-          if (!this.scope) {
+          if (!this.scope && !follow) {
             this.left[pos + k]! += b.l[k]!;
             this.right[pos + k]! += b.r[k]!;
           }
         }
       });
+      if (follow) {
+        // The soundtrack is the sum of the band traces (bufs[0].l/r hold the band mix).
+        const b = this.bufs[0]!;
+        for (let k = 0; k < chunk; k++) {
+          this.left[pos + k] = b.l[k]!;
+          this.right[pos + k] = b.r[k]!;
+        }
+      }
       pos += chunk;
     }
     if (follow) {
-      const o = follow.startSample + start;
-      for (let k = 0; k < n; k++) {
-        this.left[k] = follow.left[o + k] ?? 0;
-        this.right[k] = follow.right[o + k] ?? 0;
-      }
+      // Already the mix of the bands at their sizes.
     } else if (this.scope) {
       const g = this.opts.scopeGain ?? 1;
       if (g !== 1) {

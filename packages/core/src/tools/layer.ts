@@ -71,7 +71,7 @@ export const layerAdd = defineTool({
 
 export const layerUpdate = defineTool({
   name: 'layer_update',
-  description: 'Change a layer: color, intensity, persistence (s), glow, freqHz, freqLock, visible, name, shape, seq {steps:[{n: midi|null, a?: accent, s?: slide}], gate}, synth {cutoff, resonance, envMod, decay, accent, glide, drive, pitchDrop, noise, level, duck, delay, detune, sub, ...} (partial), picture {x, y, scale, pulse, warp, spin} (partial: where and how the shape is drawn).',
+  description: 'Change a layer: color, intensity, persistence (s), glow, freqHz, freqLock, visible, name, shape, seq {steps:[{n: midi|null, a?: accent, s?: slide}], gate}, synth {cutoff, resonance, envMod, decay, accent, glide, drive, pitchDrop, noise, level, duck, delay, detune, sub, ...} (partial), picture {x, y, scale, spin} (partial). The trace is the layer\'s own sound (X = left, Y = right), so every synth and shape change is both heard and seen; scale is size and loudness at once; x, y place it (seen, not heard); color, intensity, persistence and glow are the screen only.',
   input: z.object({ layerId: z.string().min(1), patch: LayerPatch }).strict(),
   mutating: true,
   example: { layerId: 'layer_bass', patch: { color: '#00d8ff', persistence: 0.5 } },

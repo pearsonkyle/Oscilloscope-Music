@@ -204,7 +204,7 @@ export function ExportPage() {
         {track && (
           <Section title="Soundtrack">
             <p className="small">
-              ♪ <b>{track.name}</b> <span className="dim">(your imported track; the shapes follow it)</span>
+              ♪ <b>{track.name}</b> <span className="dim">(your imported track; each layer draws its band of it)</span>
             </p>
             <label className="field">
               <span>Start at (s)</span>

@@ -152,3 +152,14 @@ GitHub Actions can't run on this account right now (the billing block). The same
   figure, synthetic kick envelope, undo, errors), e2e for the button, and scope stills of every
   look and every preset with matched looks.
 - To tune: edit profiles and patches in `looks.ts`. Not checked on real imported stems.
+
+## Update 2026-11-30 (v0.10.0): the trace is the sound
+- Every layer's trace is its own L/R output, every sound knob changes sound and picture
+  together, size = volume, pulse/warp/level removed from the UI. ADR 0016 has the measurement that
+  started it and the design.
+- Imported tracks: each layer plots its band of the track; size is the band's volume.
+- Checked here: unit tests (trace = sound on every sample with every effect on, each knob heard and
+  seen, bands sum back to the track, export follows the bands), e2e that the size slider changes
+  the level of what Play outputs (synth and track), preset stills re-rendered.
+- Not checkable here: how the retuned presets sound on speakers, and how real Suno tracks look as
+  bands. `scripts/preset-stills.ts <dir>` renders stills of every preset for a quick look.

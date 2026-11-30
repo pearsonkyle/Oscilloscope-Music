@@ -98,17 +98,19 @@ class TrackPlayer {
     return Math.max(0, this.ctx.currentTime - this.startedAt + this.offset - (this.ctx.outputLatency || 0));
   }
 
-  async play(fromSec = 0): Promise<void> {
+  /**
+   * Play into `into` (the scope worklet), which splits the track into the layers' bands and
+   * plays their sum, so what is heard is exactly what is drawn (ADR 0016).
+   */
+  async play(ctx: AudioContext, into: AudioNode, fromSec = 0): Promise<void> {
     const track = loaded;
     if (!track) return;
     this.stop();
-    this.ctx ??= new AudioContext({ sampleRate: TRACK_SAMPLE_RATE, latencyHint: 'interactive' });
-    await this.ctx.resume();
-    const node = this.ctx.createBufferSource();
+    this.ctx = ctx;
+    if (ctx.state !== 'running') await ctx.resume();
+    const node = ctx.createBufferSource();
     node.buffer = track.buffer;
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0.8;
-    node.connect(gain).connect(this.ctx.destination);
+    node.connect(into);
     node.onended = () => {
       if (this.node === node) this.stop();
     };

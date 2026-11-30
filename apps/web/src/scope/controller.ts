@@ -2,7 +2,7 @@ import { ScopeEngine, FpsMeter, QualityGovernor, TIERS, type Tier } from '@phosp
 import { initialTier } from './device';
 import { emptyStory, storyActive, storyLayersAt, type Layer, type Project, type Story } from '@phosphor/core';
 import { OsciPlayer } from '../audio/player';
-import { getTrack, levelsFor, trackPlayer } from '../audio/track';
+import { getTrack, trackPlayer } from '../audio/track';
 import { LocalSource, frameScratch, ringSource, type SampleSource } from './sources';
 
 export interface ScopeStats {
@@ -164,12 +164,18 @@ export class ScopeController {
 
   /** Play: the imported track when there is one, else the layers' own song. fromSec starts part-way (Story sections). */
   async startAudio(fromSec = 0): Promise<void> {
-    if (getTrack()) {
-      await this.player.stop();
-      await trackPlayer.play(fromSec);
+    await this.player.start();
+    const ctx = this.player.context;
+    const input = this.player.input;
+    if (getTrack() && ctx && input) {
+      // The track is split into the layers' bands inside the worklet: each trace is its band.
+      this.player.setTrack(true);
+      this.sinceRetable = Infinity;
+      this.retable();
+      await trackPlayer.play(ctx, input, fromSec);
       return;
     }
-    await this.player.start();
+    this.player.setTrack(false);
     this.applyOutput();
     this.player.setTransport(this.bpm, true, fromSec);
     this.sinceRetable = Infinity;
@@ -217,8 +223,10 @@ export class ScopeController {
     }
     // With an imported track loaded, the picture follows it (at rest while it is stopped).
     const track = getTrack();
-    this.local.setFollow(track ? (trackPlayer.playing ? levelsFor(track, this.layers, trackPlayer.position) : this.layers.map(() => 0.35)) : null);
-    const source: SampleSource = this.player.running && !track ? ringSource(this.player) : this.local;
+    // A track that has stopped (or ended) leaves nothing to hear, so nothing is drawn.
+    if (track && !trackPlayer.playing && this.player.running) void this.player.stop();
+    this.local.setSilent(track !== null);
+    const source: SampleSource = this.player.running ? ringSource(this.player) : this.local;
     this.local.setFrameTime(dt);
     const n = Math.min(this.layers.length, MAX_LAYERS);
     for (let i = 0; i < n; i++) {

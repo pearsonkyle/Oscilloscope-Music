@@ -82,7 +82,7 @@ export class VideoComposer {
   private newRenderer(): FrameRenderer {
     const track = this.sampleRate === TRACK_SAMPLE_RATE ? getTrack() : null;
     const start = Math.round(useTrack.getState().exportStartSec * this.sampleRate);
-    const follow = track ? { left: track.left, right: track.right, startSample: start, levelsAt: (sec: number) => levelsFor(track, this.layers, sec) } : undefined;
+    const follow = track ? { left: track.left, right: track.right, startSample: start } : undefined;
     // Video time 0 is the export start in the track (else the start of the song); the story runs on song time.
     const layersAt = storyLayersFn(this.project, track ? start / this.sampleRate : 0);
     return new FrameRenderer(this.layers, { sampleRate: this.sampleRate, fps: this.settings.fps, bpm: this.project.bpm, follow, scope: this.project.signal === 'scope', scopeGain: SCOPE_VIDEO_LEVEL, ...(layersAt ? { layersAt } : {}) });

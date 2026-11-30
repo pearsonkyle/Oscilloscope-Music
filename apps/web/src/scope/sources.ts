@@ -35,7 +35,8 @@ export class LocalSource implements SampleSource {
   /** Sample clock of the silent preview, so sequenced layers pulse even before audio starts. */
   private sample = 0;
   private rendered = false;
-  private follow: readonly number[] | null = null;
+  /** An imported track is loaded but not playing: nothing is heard, so nothing is drawn. */
+  private silent = false;
   private dt = 1 / 60;
   /** Scope-true: one beam, layers drawn in turn (see muxScope). Ignored while following a track. */
   scope = false;
@@ -57,9 +58,9 @@ export class LocalSource implements SampleSource {
     this.dt = Math.min(0.1, Math.max(0, dtSec));
   }
 
-  /** Levels (0..1 per layer) from an imported track, or null to play the layers' own patterns. */
-  setFollow(levels: readonly number[] | null): void {
-    this.follow = levels;
+  /** True while an imported track is loaded and stopped: silence draws nothing. */
+  setSilent(silent: boolean): void {
+    this.silent = silent;
   }
 
   setBpm(bpm: number): void {
@@ -99,9 +100,9 @@ export class LocalSource implements SampleSource {
         this.bufs[i]!.flag.fill(FLAG_IDLE, 0, n);
         return;
       }
-      renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture, followLevel: this.follow ? (this.follow[i] ?? 0) : undefined }, t, this.bufs[i]!, 0, n);
+      renderSeqVoice(v, { seq: l.seq ?? null, synth: l.synth, baseFreq: l.freqHz, gain: l.visible ? 1 : 0, picture: l.picture }, t, this.bufs[i]!, 0, n);
     });
-    if (this.scope && !this.follow) muxScope(this.mux, this.bufs, this.active, n, this.muxX, this.muxY, this.owner, 0);
+    if (this.scope) muxScope(this.mux, this.bufs, this.active, n, this.muxX, this.muxY, this.owner, 0);
     this.rendered = true;
   }
 
@@ -111,9 +112,9 @@ export class LocalSource implements SampleSource {
     if (!this.rendered) this.renderAll();
     const n = this.frames();
     const b = this.bufs[layer]!;
-    const masked = this.scope && !this.follow;
+    const masked = this.scope;
     for (let i = 0; i < n; i++) {
-      const mine = !masked || this.owner[i] === layer;
+      const mine = !this.silent && (!masked || this.owner[i] === layer);
       out[i * 3] = mine ? b.vx[i]! : Number.NaN;
       out[i * 3 + 1] = mine ? b.vy[i]! : Number.NaN;
       out[i * 3 + 2] = b.vz[i]!;

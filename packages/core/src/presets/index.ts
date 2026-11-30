@@ -36,13 +36,13 @@ const spiralShape = (turns: number, arms: 1 | 2 = 2, lobes = 0, depth = 0): Shap
 const mesh = (primitive: 'cube' | 'icosphere' | 'mushroom' | 'torus' | 'pyramid' | 'star'): Shape => ({ kind: 'mesh', primitive, subdivisions: 0 });
 
 /** Preset look: crisp shapes that breathe with the music instead of smearing. */
-const PRESET_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.3, warp: 0.1, spin: 0.125 };
+const PRESET_PICTURE: Picture = { x: 0, y: 0, scale: 1, spin: 0.125 };
 
 /**
  * Scene slots. Every preset is composed the same way: the kick is a ring framing the screen,
  * the main voice is the centre subject, and two accents sit above and below (or flank it).
  */
-const FRAME: Partial<Picture> = { scale: 0.97, pulse: 0.1, warp: 0, spin: 0 };
+const FRAME: Partial<Picture> = { scale: 0.97, spin: 0 };
 const CENTRE: Partial<Picture> = { scale: 0.5 };
 const TOP: Partial<Picture> = { y: 0.62, scale: 0.26 };
 const BOTTOM: Partial<Picture> = { y: -0.62, scale: 0.26 };
@@ -57,7 +57,7 @@ const kick = (note: string, synth: Partial<Synth> = {}, pattern = `${note} . . .
   shape: liss(1, 1),
   baseNote: 33,
   seq: seq(pattern, 0.9),
-  synth: { pitchDrop: 30, pitchDecay: 0.045, decay: 0.28, sustain: 0, release: 0.05, drive: 0.35, level: 1.2, sub: 0.35, ...synth },
+  synth: { pitchDrop: 30, pitchDecay: 0.045, decay: 0.28, sustain: 0, release: 0.05, drive: 0.12, sub: 0.15, ...synth },
   picture: FRAME,
   persistence: 0.12,
   glow: 0.35,
@@ -76,7 +76,7 @@ export const PRESETS: readonly Preset[] = [
     key: 'C minor',
     description: 'Pure spirals, drawn by the sound itself: a counter-wound pair breathing with the bass, a five-petal bloom for the lead and a tight coil for the hats.',
     layers: [
-      kick('C1', { drive: 0.25, decay: 0.3 }),
+      kick('C1', { drive: 0.1, decay: 0.3 }),
       {
         role: 'bass',
         name: 'Twin spiral',
@@ -84,8 +84,8 @@ export const PRESETS: readonly Preset[] = [
         shape: spiralShape(9, 2),
         baseNote: 36,
         seq: seq('C2 . . C2 . . C2 . . . D#2 . . . C2 . | C2 . . C2 . . C2 . . . G1 . . . A#1 .', 0.85),
-        synth: { cutoff: 0.5, resonance: 0.15, envMod: 0.3, attack: 0.005, decay: 0.35, sustain: 0.5, release: 0.12, level: 0.9, duck: 0.5, sub: 0.5 },
-        picture: { ...CENTRE, scale: 0.56, pulse: 0.35, warp: 0, spin: 0.25 },
+        synth: { cutoff: 0.5, resonance: 0.15, envMod: 0.3, attack: 0.005, decay: 0.35, sustain: 0.5, release: 0.12, duck: 0.5, sub: 0.5 },
+        picture: { ...CENTRE, scale: 0.56, spin: 0.25 },
         glow: 0.6,
       },
       {
@@ -95,8 +95,8 @@ export const PRESETS: readonly Preset[] = [
         shape: spiralShape(5, 1, 5, 0.6),
         baseNote: 60,
         seq: seq('G3 . . D#4 . . D4 . . C4 . . D4 . D#4 . | G3 . . D#4 . . F4 . . D#4 . . D4 . A#3 .', 0.8),
-        synth: { cutoff: 0.6, resonance: 0.2, envMod: 0.35, attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.2, glide: 0.02, level: 0.6, duck: 0.3, delay: 0.35, detune: 0.5 },
-        picture: { ...TOP, pulse: 0.5, warp: 0, spin: -0.5 },
+        synth: { cutoff: 0.6, resonance: 0.2, envMod: 0.35, attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.2, glide: 0.02, duck: 0.3, delay: 0.35, detune: 0.5 },
+        picture: { ...TOP, spin: -0.5 },
       },
       {
         role: 'other',
@@ -105,8 +105,8 @@ export const PRESETS: readonly Preset[] = [
         shape: spiralShape(14, 1),
         baseNote: 84,
         seq: seq('. . C6 . . . C6 . . . C6 . . . C6 C6', 0.3),
-        synth: { noise: 0.5, decay: 0.05, sustain: 0, release: 0.02, level: 0.3, delay: 0.12 },
-        picture: { ...BOTTOM, pulse: 0.7, warp: 0, spin: 1 },
+        synth: { noise: 0.5, decay: 0.05, sustain: 0, release: 0.02, delay: 0.12 },
+        picture: { ...BOTTOM, spin: 1 },
         persistence: 0.1,
       },
     ],
@@ -128,7 +128,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 40,
         seq: seq('. . E2 . . . E2 . . . E2 . . . G2 . | . . E2 . . . E2 . . . D2 . . . B1 .', 0.7),
         synth: { cutoff: 0.32, resonance: 0.3, envMod: 0.45, decay: 0.16, sustain: 0, release: 0.04, drive: 0.25, duck: 0.5, sub: 0.5 },
-        picture: { ...CENTRE, y: -0.08, pulse: 0.35 },
+        picture: { ...CENTRE, y: -0.08 },
       },
       {
         role: 'vocals',
@@ -138,7 +138,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 52,
         seq: seq('E3> E3 E3 . E3 E3 G3 . E3> E3 E3 . D3 D3 B2 . | E3> E3 E3 . E3 E3 A3 . G3> G3 G3 . F#3 F#3 D3 .', 0.55),
         synth: { cutoff: 0.55, resonance: 0.35, envMod: 0.5, decay: 0.12, sustain: 0.15, release: 0.04, accent: 0.45, drive: 0.45, duck: 0.3, delay: 0.35, detune: 0.5 },
-        picture: { ...TOP, warp: 0.25, spin: 0.25 },
+        picture: { ...TOP, spin: 0.25 },
       },
       {
         role: 'other',
@@ -147,8 +147,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('star'),
         baseNote: 76,
         seq: seq('E5 . E5> . E5 . E5> . E5 . E5> . E5 . E5> E5', 0.3),
-        synth: { noise: 0.85, decay: 0.035, sustain: 0, release: 0.02, cutoff: 0.95, accent: 0.6, level: 0.45, delay: 0.12 },
-        picture: { ...BOTTOM, pulse: 0.6, warp: 0.15, spin: 0.5 },
+        synth: { noise: 0.85, decay: 0.035, sustain: 0, release: 0.02, cutoff: 0.95, accent: 0.6, delay: 0.12 },
+        picture: { ...BOTTOM, spin: 0.5 },
         persistence: 0.12,
       },
     ],
@@ -161,7 +161,7 @@ export const PRESETS: readonly Preset[] = [
     key: 'A minor',
     description: 'Blood-red acid techno: a squelching 303-style line with slides and accents, a dark stab and a spinning torus.',
     layers: [
-      kick('A1', { drive: 0.55, decay: 0.32 }),
+      kick('A1', { drive: 0.25, decay: 0.32 }),
       {
         role: 'bass',
         name: 'Acid 303',
@@ -170,7 +170,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 45,
         seq: seq('A1 A2~ A1 . C2> A1 A2~ G1 A1 . D#2> A1 C2~ D2 A1> . | A1 A2~ A1 . C2> A1 E2~ G2 A1 . A2> G2~ E2 D2 C2> A1', 0.55),
         synth: { cutoff: 0.16, resonance: 0.86, envMod: 0.75, decay: 0.24, sustain: 0.05, release: 0.03, accent: 0.85, glide: 0.06, drive: 0.6, duck: 0.45, delay: 0.18 },
-        picture: { ...CENTRE, scale: 0.55, warp: 0.55, pulse: 0.25, spin: 0.25 },
+        picture: { ...CENTRE, scale: 0.55, spin: 0.25 },
         glow: 0.7,
       },
       {
@@ -180,8 +180,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('icosphere'),
         baseNote: 45,
         seq: seq('A2 . . A2 . . A2 . . A2 . . A2 . C3 . | A2 . . A2 . . A2 . . A2 . . E3> . D3 .', 0.5),
-        synth: { cutoff: 0.38, resonance: 0.55, envMod: 0.55, decay: 0.18, sustain: 0, release: 0.08, drive: 0.4, level: 0.8, duck: 0.4, delay: 0.3, detune: 0.35 },
-        picture: { ...TOP, pulse: 0.5 },
+        synth: { cutoff: 0.38, resonance: 0.55, envMod: 0.55, decay: 0.18, sustain: 0, release: 0.08, drive: 0.4, duck: 0.4, delay: 0.3, detune: 0.35 },
+        picture: { ...TOP },
       },
       {
         role: 'other',
@@ -190,8 +190,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('torus'),
         baseNote: 69,
         seq: seq('A5 A5 A5> A5 A5 A5 A5> A5 A5 A5 A5> A5 A5 A5 A5> A5', 0.25),
-        synth: { noise: 0.8, decay: 0.03, sustain: 0, release: 0.015, accent: 0.7, level: 0.35, delay: 0.12 },
-        picture: { ...BOTTOM, pulse: 0.5, spin: 0.25 },
+        synth: { noise: 0.8, decay: 0.03, sustain: 0, release: 0.015, accent: 0.7, delay: 0.12 },
+        picture: { ...BOTTOM, spin: 0.25 },
         persistence: 0.1,
       },
     ],
@@ -212,8 +212,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('mushroom'),
         baseNote: 42,
         seq: seq('. F#1 F#1 F#1 . F#1 F#1 F#1 . F#1 F#1 F#1 . F#1 A1 F#1', 0.7),
-        synth: { cutoff: 0.8, resonance: 0.2, envMod: 0.15, decay: 0.09, sustain: 0.35, release: 0.03, drive: 0.35, level: 0.8, duck: 0.5, sub: 0.5 },
-        picture: { ...LEFT, pulse: 0.4, spin: 0.25 },
+        synth: { cutoff: 0.8, resonance: 0.2, envMod: 0.15, decay: 0.09, sustain: 0.35, release: 0.03, drive: 0.35, duck: 0.5, sub: 0.5 },
+        picture: { ...LEFT, spin: 0.25 },
         glow: 0.6,
       },
       {
@@ -224,7 +224,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 54,
         seq: seq('F#3 . A3~ B3 . F#3> . E3 F#3 . C#4~ B3 . A3 F#3> . | F#3 . A3~ B3 . F#3> . E3 D3 . E3~ F#3 . C#3 F#3> .', 0.5),
         synth: { cutoff: 0.28, resonance: 0.78, envMod: 0.7, decay: 0.2, sustain: 0.1, release: 0.05, accent: 0.7, glide: 0.05, drive: 0.4, duck: 0.3, delay: 0.35, detune: 0.5 },
-        picture: { ...RIGHT, warp: 0.3, pulse: 0.4, spin: 0.25 },
+        picture: { ...RIGHT, spin: 0.25 },
       },
       {
         role: 'other',
@@ -233,8 +233,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('mushroom'),
         baseNote: 30,
         seq: seq('F#1 . . . . . . . . . . . . . . . | D1 . . . . . . . . . . . E1 . . .', 1),
-        synth: { cutoff: 0.95, attack: 0.05, decay: 1.2, sustain: 0.7, release: 0.4, level: 0.5, duck: 0.7, detune: 0.6 },
-        picture: { ...CENTRE, y: 0.12, scale: 0.6, pulse: 0.15 },
+        synth: { cutoff: 0.95, attack: 0.05, decay: 1.2, sustain: 0.7, release: 0.4, duck: 0.7, detune: 0.6 },
+        picture: { ...CENTRE, y: 0.12, scale: 0.6 },
         glow: 0.6,
       },
     ],
@@ -247,7 +247,7 @@ export const PRESETS: readonly Preset[] = [
     key: 'D minor',
     description: 'Hypnotic warehouse techno: rumble bass, a resonant stab on a torus and a ride of starry hats.',
     layers: [
-      kick('D1', { drive: 0.6, decay: 0.35 }),
+      kick('D1', { drive: 0.3, decay: 0.35 }),
       {
         role: 'bass',
         name: 'Rumble',
@@ -256,7 +256,7 @@ export const PRESETS: readonly Preset[] = [
         baseNote: 38,
         seq: seq('. D1 D1 . . D1 D1 . . D1 D1 . . D1 F1 .', 0.8),
         synth: { cutoff: 0.18, resonance: 0.25, envMod: 0.25, decay: 0.2, sustain: 0.1, release: 0.06, drive: 0.5, duck: 0.5, sub: 0.5 },
-        picture: { ...CENTRE, pulse: 0.35 },
+        picture: { ...CENTRE },
       },
       {
         role: 'vocals',
@@ -265,8 +265,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('torus'),
         baseNote: 50,
         seq: seq('. . . D3 . . D3 . . . . F3> . . D3 . | . . . D3 . . D3 . . . . A3> . . G3 .', 0.45),
-        synth: { cutoff: 0.3, resonance: 0.7, envMod: 0.6, decay: 0.25, sustain: 0, release: 0.12, accent: 0.5, drive: 0.3, level: 0.85, duck: 0.4, delay: 0.3, detune: 0.35 },
-        picture: { ...TOP, pulse: 0.6, spin: 0.25 },
+        synth: { cutoff: 0.3, resonance: 0.7, envMod: 0.6, decay: 0.25, sustain: 0, release: 0.12, accent: 0.5, drive: 0.3, duck: 0.4, delay: 0.3, detune: 0.35 },
+        picture: { ...TOP, spin: 0.25 },
       },
       {
         role: 'other',
@@ -275,8 +275,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('star'),
         baseNote: 74,
         seq: seq('. . D5> . . . D5> . . . D5> . . . D5> D5', 0.4),
-        synth: { noise: 0.7, decay: 0.12, sustain: 0, release: 0.05, accent: 0.5, level: 0.4, delay: 0.12 },
-        picture: { ...BOTTOM, pulse: 0.6, spin: 0.5 },
+        synth: { noise: 0.7, decay: 0.12, sustain: 0, release: 0.05, accent: 0.5, delay: 0.12 },
+        picture: { ...BOTTOM, spin: 0.5 },
       },
     ],
   },
@@ -289,7 +289,7 @@ export const PRESETS: readonly Preset[] = [
     description: 'Half-time phonk: a long, driven 808, a cowbell hook, a clap and rattling hats on a pyramid.',
     layers: [
       {
-        ...kick('G1', { pitchDrop: 12, pitchDecay: 0.08, decay: 0.9, sustain: 0.25, release: 0.2, drive: 0.75, level: 1.1 }, 'G1 . . . . . . G1 . . G1 . . . . . | G1 . . . . . . G1 . . . . A#1 . G1 .'),
+        ...kick('G1', { pitchDrop: 12, pitchDecay: 0.08, decay: 0.9, sustain: 0.25, release: 0.2, drive: 0.35 }, 'G1 . . . . . . G1 . . G1 . . . . . | G1 . . . . . . G1 . . . . A#1 . G1 .'),
         name: '808',
       },
       {
@@ -299,8 +299,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('star'),
         baseNote: 60,
         seq: seq('. . . . . . . . C4> . . . . . . .', 0.5),
-        synth: { noise: 0.95, decay: 0.14, sustain: 0, release: 0.05, cutoff: 0.8, accent: 0.4, level: 0.6 },
-        picture: { ...BOTTOM, pulse: 0.8, spin: 0 },
+        synth: { noise: 0.95, decay: 0.14, sustain: 0, release: 0.05, cutoff: 0.8, accent: 0.4 },
+        picture: { ...BOTTOM, spin: 0 },
       },
       {
         role: 'vocals',
@@ -309,8 +309,8 @@ export const PRESETS: readonly Preset[] = [
         shape: liss(1, 1),
         baseNote: 75,
         seq: seq('D#5> . D#5 . A#4 . D#5 . C#5> . A#4 . G#4 . A#4 . | D#5> . D#5 . A#4 . F#5 . F5> . D#5 . C#5 . A#4 .', 0.4),
-        synth: { cutoff: 0.72, resonance: 0.3, envMod: 0.3, decay: 0.12, sustain: 0, release: 0.04, accent: 0.4, drive: 0.6, level: 0.55, duck: 0.3, delay: 0.35, detune: 0.5 },
-        picture: { ...CENTRE, scale: 0.42, warp: 0.3, pulse: 0.45, spin: 0.5 },
+        synth: { cutoff: 0.72, resonance: 0.3, envMod: 0.3, decay: 0.12, sustain: 0, release: 0.04, accent: 0.4, drive: 0.6, duck: 0.3, delay: 0.35, detune: 0.5 },
+        picture: { ...CENTRE, scale: 0.42, spin: 0.5 },
       },
       {
         role: 'other',
@@ -319,8 +319,8 @@ export const PRESETS: readonly Preset[] = [
         shape: mesh('pyramid'),
         baseNote: 84,
         seq: seq('C6 . C6 C6 C6 . C6 . C6 . C6 C6 C6 C6 C6 .', 0.25),
-        synth: { noise: 0.9, decay: 0.03, sustain: 0, release: 0.015, level: 0.3, delay: 0.12 },
-        picture: { ...TOP, pulse: 0.6, spin: 0.5 },
+        synth: { noise: 0.9, decay: 0.03, sustain: 0, release: 0.015, delay: 0.12 },
+        picture: { ...TOP, spin: 0.5 },
         persistence: 0.1,
       },
     ],

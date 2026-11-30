@@ -39,12 +39,16 @@ function sectionLayers(base: readonly Layer[], section: Section): Layer[] {
   });
 }
 
-const PICTURE_KEYS: readonly (keyof Picture)[] = ['x', 'y', 'scale', 'pulse', 'warp', 'spin'];
+const PICTURE_KEYS: readonly (keyof Picture)[] = ['x', 'y', 'scale', 'spin'];
 
-/** Blend two states of the same layer. A layer that appears or disappears fades its brightness. */
+/**
+ * Blend two states of the same layer. A layer that appears or disappears grows from (or shrinks
+ * to) nothing: size is volume, so its sound fades with its picture instead of popping on.
+ */
 function blendLayer(from: Layer, to: Layer, t: number): Layer {
   const picture = { ...to.picture };
   for (const k of PICTURE_KEYS) picture[k] = lerp(from.picture[k], to.picture[k], t);
+  if (from.visible !== to.visible) picture.scale = to.visible ? to.picture.scale * t : from.picture.scale * (1 - t);
   const fromI = from.visible ? from.intensity : 0;
   const toI = to.visible ? to.intensity : 0;
   return { ...to, visible: from.visible || to.visible, intensity: lerp(fromI, toI, t), color: lerpColor(from.color, to.color, t), picture };

@@ -3,7 +3,7 @@ import { HEX_COLOR, STEM_COLORS } from '../color.js';
 import { VIDEO_FORMAT_IDS } from '../video/formats.js';
 
 /** Project file schema version (semver). Bump MAJOR on breaking changes. */
-export const SCHEMA_VERSION = '0.6.0';
+export const SCHEMA_VERSION = '0.7.0';
 
 export const LayerType = z.enum(['osci_mesh', 'lissajous', 'spiral', 'svg', 'image_trace', 'shader', 'video']);
 export const FreqLock = z.enum(['note', 'stem_pitch', 'free']);
@@ -87,23 +87,22 @@ export const DEFAULT_SYNTH: Synth = {
   sub: 0,
 };
 
-/** How a layer is drawn in the scene, independent of how it sounds. */
+/**
+ * Where a layer sits in the scene. Since 0.7.0 the trace IS the layer's sound (X = left,
+ * Y = right), so there is nothing here that draws without being heard, except position, which
+ * is a DC offset. pulse and warp (0.4.0-0.6.0) are gone: files that have them still load.
+ */
 export const PictureSchema = z.object({
-  /** Centre in scope space (-1..1). */
+  /** Centre in scope space (-1..1): seen, not heard (a DC offset). */
   x: z.number().min(-1).max(1),
   y: z.number().min(-1).max(1),
-  /** Size: 1 fills the screen. */
+  /** Size = amplitude: 1 fills the screen. Bigger is louder. */
   scale: z.number().min(0.02).max(1),
-  /** 0 = steady size, 1 = shrinks to nothing between hits. */
-  pulse: z.number().min(0).max(1),
-  /** 0 = clean drawn shape, 1 = the filtered / driven / noisy signal. */
-  warp: z.number().min(0).max(1),
-  /** Turns per bar (negative = the other way). Locked to the tempo, so motion loops with the music. */
+  /** Turns per bar (negative = the other way). Rotating a 3D shape changes its waveform, so you hear it. */
   spin: z.number().min(-2).max(2),
 });
 
-/** The 0.3.0 look: full screen, processed signal, slow spin. */
-export const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1, pulse: 0.7, warp: 1, spin: 0.125 };
+export const DEFAULT_PICTURE: Picture = { x: 0, y: 0, scale: 1, spin: 0.125 };
 
 export const LayerSchema = z.object({
   id: z.string().min(1).max(64),

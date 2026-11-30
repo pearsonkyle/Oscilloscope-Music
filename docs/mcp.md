@@ -2,7 +2,9 @@
 
 Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls the same tool registry in `packages/core/src/tools`. Mutations go through the command bus, so they are undoable in the UI.
 
-## Tools (schema v0.8.0)
+## Tools (schema v0.9.0)
+
+Since v0.9.0 every layer's trace is its own sound (X = left, Y = right; ADR 0016). `picture` is `{x, y, scale, spin}`: `scale` is size and volume at once, `x`/`y` place the trace (a DC offset, not heard). `pulse` and `warp` were removed. With an imported track, each layer plots its band of the track and `scale` is that band's volume. `color`, `intensity`, `persistence` and `glow` are the screen only.
 
 | Tool | Args | Undoable |
 |---|---|---|
@@ -13,7 +15,7 @@ Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls 
 | `preset_list` | – | – |
 | `preset_load` | `presetId` (see `preset_list`) | ✓ |
 | `project_set_tempo` | `bpm`, `name?` | ✓ |
-| `scope_set_signal` | `mode`: `studio` (default; full mix, layered picture) \| `scope` (one X/Y signal draws every layer and is the sound; the WAV draws the scene on a real scope) | ✓ |
+| `scope_set_signal` | `mode`: `studio` (default; every layer is drawn as its own trace, and you hear their sum) \| `scope` (one X/Y signal draws every layer and is the sound; the WAV draws the scene on a real scope) | ✓ |
 | `scope_still` | `atSec?` (0.5), `windowMs?` (100), `size?` (384), `color?` (`layers`\|`mono`), `layerId?` (one layer alone). Returns a PNG image (XY picture above the L/R waveforms) and metrics | – |
 | `story_template` | `bars?` (stretch the classic 128-bar arc on the 8-bar grid) | ✓ |
 | `story_detect_sections` | `unit?` (1\|4\|8\|16\|32 bars, default 8), `keepOffset?`. Needs an imported track (in the tab) | ✓ |
@@ -27,7 +29,7 @@ Every surface (UI buttons, the in-page assistant, WebMCP and this server) calls 
 
 Story sections change how layers look over song time (visibility, brightness, size, colors, transitions), never their notes, so `scope_still`, Scope WAV and video export all follow the story and the WAV still draws what is on screen.
 
-`visual_match` measures how a layer sounds (register, punch, density, sustain, noise, pitch motion; from its band of the imported track when one is loaded, else from its pattern) and ranks a hand-made look table (ADR 0015). With `apply` it changes only shape, pulse, warp, spin and trail, so the layer keeps its place, size, color and sound. Follow it with `scope_still` to check the picture.
+`visual_match` measures how a layer sounds (register, punch, density, sustain, noise, pitch motion; from its band of the imported track when one is loaded, else from its pattern) and ranks a hand-made look table (ADR 0015). With `apply` it changes only shape, spin and trail (a new shape is also a new timbre, because the trace is the sound); place, size, color, notes and synth settings are kept. Follow it with `scope_still` to check the picture.
 
 Rendering the video is a button on the Export page (it encodes in the browser); agents set it up with `video_set`.
 

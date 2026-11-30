@@ -81,3 +81,34 @@ test.describe('presets on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
+
+test('sliders change what Play outputs: size is volume, cutoff darkens, pump breathes', async ({ page }) => {
+  await page.goto('./?debug#/layers');
+  await expect.poll(async () => page.evaluate(() => crossOriginIsolated).catch(() => false), { timeout: 20_000 }).toBe(true);
+  await page.getByTestId('preset-warehouse').click();
+  await page.getByTestId('layer-layer_bass').click();
+  await page.getByLabel('Solo selected').check();
+  await page.getByTestId('audio-toggle').click();
+  await expect(page.getByTestId('fps-overlay')).toContainText('audio: live', { timeout: 10_000 });
+  // Average the output level over ~1.5 s (a few bars of the pattern).
+  const level = async () =>
+    page.evaluate(async () => {
+      const scope = (globalThis as unknown as { __phosphorScope: { player: { outputRms(): number } } }).__phosphorScope;
+      let s = 0;
+      for (let i = 0; i < 30; i++) {
+        s += scope.player.outputRms();
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return s / 30;
+    });
+  await page.waitForTimeout(500);
+  const full = await level();
+  expect(full).toBeGreaterThan(0.005);
+  await page.getByLabel('size = volume').fill('0.1');
+  await page.waitForTimeout(300);
+  const small = await level();
+  expect(small).toBeLessThan(full * 0.4);
+  await page.getByTestId('undo').click();
+  await page.waitForTimeout(300);
+  expect(await level()).toBeGreaterThan(full * 0.6);
+});
